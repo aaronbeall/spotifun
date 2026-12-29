@@ -39,6 +39,18 @@ import { noteApiCall, observeLogin, observeStatsResult, resetObservation, setAct
 
 import { UserProfile, Stats, TimeRange, DataMode, PlaylistSelection, LIKED_SONGS_ID } from '@/types';
 import { PLAYLIST_PLACEHOLDER } from '@/lib/playlistOffer';
+import { applyCachedArtwork } from '@/lib/artworkCache';
+import { fillStatsArtwork } from '@/lib/artworkClient';
+
+const STATS_TIMEOUT_MS = 30_000;
+
+function fetchWithTimeout(input: string, timeoutMs = STATS_TIMEOUT_MS) {
+  return fetch(input, { signal: AbortSignal.timeout(timeoutMs) });
+}
+
+function isTimeoutError(error: unknown) {
+  return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+}
 
 interface DashboardContentProps {
   /** Render a made-up listener from the /api/demo endpoints instead of the signed-in ListenBrainz account */
@@ -101,6 +113,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [sampleName, setSampleName] = useState<string | null>(null);
   const sampleIdRef = useRef<string | null>(null);
   const sampleRequest = useRef(0);
+  const artworkFill = useRef(0);
   const profileBeforeSample = useRef<{ mode: DataMode; playlist: PlaylistSelection } | null>(null);
 
   const profileContext = useCallback((overrides: Partial<ProfileContext> = {}): ProfileContext => ({
@@ -112,7 +125,23 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   }), [dataMode, selectedPlaylist.id, timeRange, playLimit, demo]);
 
   const acceptStats = useCallback((statsData: Stats, options?: { replaceLists?: boolean; record?: boolean }) => {
-    setStats(statsData);
+    const painted = applyCachedArtwork(statsData);
+    setStats(painted);
+    const ticket = ++artworkFill.current;
+    void fillStatsArtwork(painted, next => {
+      if (ticket !== artworkFill.current) return;
+      setStats(next);
+      setRankedLists(current => {
+        if (options?.replaceLists || current == null || listTimeRange === next.timeRange) {
+          return {
+            topArtists: next.topArtists,
+            topTracks: next.topTracks,
+            topGenres: next.topGenres,
+          };
+        }
+        return current;
+      });
+    }).catch(error => console.error('Could not fill artwork', error));
     if (options?.record !== false && statsData.tracks.length > 0) {
       try {
         const persona = getUserPersona(statsData);
@@ -131,13 +160,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       }
     }
     setRankedLists(current => options?.replaceLists || current == null ? {
-      topArtists: statsData.topArtists,
-      topTracks: statsData.topTracks,
-      topGenres: statsData.topGenres,
+      topArtists: painted.topArtists,
+      topTracks: painted.topTracks,
+      topGenres: painted.topGenres,
     } : current);
     setLastFetched(new Date());
     if (demo || options?.record === false) return;
-    void observeStatsResult(statsData)
+    void observeStatsResult(painted)
       .then(next => {
         for (const unlock of next.unlocks) trackUnlock(unlock.kind, unlock.key, unlock.name);
         for (const achievement of next.achievements) trackUnlock('badge', achievement.id, achievement.title);
@@ -145,7 +174,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
         setJournalTick(tick => tick + 1);
       })
       .catch(error => console.error('Could not record this look', error));
-  }, [demo]);
+  }, [demo, listTimeRange]);
 
   const buildStatsUrl = useCallback((
     range: TimeRange,
@@ -160,8 +189,8 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
   const fetchAll = useCallback(async (range: TimeRange, limit: number, mode: DataMode, replaceLists = false) => {
     const [userResponse, statsResponse] = await Promise.all([
-      fetch(`${apiBase}/user`),
-      fetch(buildStatsUrl(range, limit, mode))
+      fetchWithTimeout(`${apiBase}/user`),
+      fetchWithTimeout(buildStatsUrl(range, limit, mode))
     ]);
 
     if (userResponse.status === 401 && !demo) {
@@ -204,7 +233,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const loadSample = useCallback(async (id: string) => {
     const request = ++sampleRequest.current;
     if (!sampleIdRef.current) profileBeforeSample.current = { mode: dataMode, playlist: selectedPlaylist };
-    const response = await fetch(`/api/dev/sample-playlists?id=${encodeURIComponent(id)}`);
+    const response = await fetchWithTimeout(`/api/dev/sample-playlists?id=${encodeURIComponent(id)}`);
     if (!response.ok) throw new Error('sample');
     const statsData: Stats = await response.json();
     if (request !== sampleRequest.current) return;
@@ -221,6 +250,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     fetchAll(timeRange, playLimit, dataMode)
       .catch((error) => {
         console.error('Error fetching data:', error);
+        if (isTimeoutError(error)) return;
         router.push(demo ? '/' : '/connect');
       })
       .finally(() => setIsInitialLoading(false));
@@ -257,7 +287,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetch(buildStatsUrl(newTimeRange, playLimit, mode));
+      const response = await fetchWithTimeout(buildStatsUrl(newTimeRange, playLimit, mode));
       if (response.ok) {
         acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
       } else if (!demo) {
@@ -278,14 +308,24 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingLists(true);
 
     try {
-      const response = await fetch(buildStatsUrl(newTimeRange, playLimit, 'topArtists'));
+      const response = await fetchWithTimeout(buildStatsUrl(newTimeRange, playLimit, 'topArtists'));
       if (response.ok) {
         const data: Stats = await response.json();
+        const painted = applyCachedArtwork(data);
         setRankedLists({
-          topArtists: data.topArtists,
-          topTracks: data.topTracks,
-          topGenres: data.topGenres,
+          topArtists: painted.topArtists,
+          topTracks: painted.topTracks,
+          topGenres: painted.topGenres,
         });
+        const ticket = ++artworkFill.current;
+        void fillStatsArtwork(painted, next => {
+          if (ticket !== artworkFill.current) return;
+          setRankedLists({
+            topArtists: next.topArtists,
+            topTracks: next.topTracks,
+            topGenres: next.topGenres,
+          });
+        }).catch(error => console.error('Could not fill artwork', error));
       } else if (!demo) {
         noteApiCall('stats', false);
       }
@@ -315,7 +355,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetch(buildStatsUrl(timeRange, playLimit, 'playlist', playlist.id));
+      const response = await fetchWithTimeout(buildStatsUrl(timeRange, playLimit, 'playlist', playlist.id));
       if (response.status === 403 && playlist.id === LIKED_SONGS_ID) {
         setLikedSongsNeedsReconnect(true);
         setSelectedPlaylist(previousPlaylist);
@@ -348,7 +388,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetch(buildStatsUrl(timeRange, playLimit, newMode));
+      const response = await fetchWithTimeout(buildStatsUrl(timeRange, playLimit, newMode));
       if (response.ok) {
         acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
       } else if (!demo) {
@@ -649,7 +689,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               setPlayLimit(newLimit);
               setIsLoadingTimeRange(true);
               try {
-                const response = await fetch(buildStatsUrl(timeRange, newLimit, mode));
+                const response = await fetchWithTimeout(buildStatsUrl(timeRange, newLimit, mode));
                 if (response.ok) {
                   acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
                 } else if (!demo) {

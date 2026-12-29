@@ -10,10 +10,8 @@ import { artistOutboundUrl, recordingOutboundUrl } from '@/lib/outboundLinks';
 import {
   coverArtImages,
   coverArtUrl as archiveCoverArtUrl,
-  enrichArtistArtwork,
   fillTrackFallback,
   isPlaceholderImage,
-  resolveMissingTrackCovers,
 } from '@/lib/artwork';
 import type { TimeRange } from '@/types';
 import { LIKED_SONGS_ID, PLAYLIST_ANALYSIS_CAP } from '@/types';
@@ -25,6 +23,8 @@ const API_ROOT = 'https://api.listenbrainz.org';
 const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
 const MIN_INTERVAL_MS = 350;
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 8000;
+const MAX_RATE_LIMIT_RETRIES = 2;
 const ARTIST_BATCH = 25;
 const RECORDING_BATCH = 25;
 
@@ -86,7 +86,24 @@ async function throttle() {
   await run;
 }
 
-async function lbFetch<T>(path: string, init?: RequestInit & { cacheKey?: string }): Promise<{ status: number; body: T | null }> {
+export function parseListenBrainzBody<T>(text: string, contentType?: string | null): T | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const html = trimmed.startsWith('<') || Boolean(contentType && contentType.toLowerCase().includes('text/html'));
+  if (html) {
+    throw new ListenBrainzError('ListenBrainz returned HTML instead of JSON', 502);
+  }
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    throw new ListenBrainzError('ListenBrainz returned invalid JSON', 502);
+  }
+}
+
+async function lbFetch<T>(
+  path: string,
+  init?: RequestInit & { cacheKey?: string; rateLimitAttempt?: number },
+): Promise<{ status: number; body: T | null }> {
   const url = path.startsWith('http') ? path : `${API_ROOT}${path}`;
   const cacheKey = init?.cacheKey ?? (init?.method && init.method !== 'GET' ? '' : url);
   if (cacheKey) {
@@ -95,24 +112,37 @@ async function lbFetch<T>(path: string, init?: RequestInit & { cacheKey?: string
   }
 
   await throttle();
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      'User-Agent': USER_AGENT,
-      ...(init?.headers ?? {}),
-    },
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+        ...(init?.headers ?? {}),
+      },
+      cache: 'no-store',
+      signal: init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      throw new ListenBrainzError('ListenBrainz request timed out', 504);
+    }
+    throw error;
+  }
 
   if (response.status === 429) {
+    const attempt = init?.rateLimitAttempt ?? 0;
+    if (attempt >= MAX_RATE_LIMIT_RETRIES) {
+      throw new ListenBrainzError('ListenBrainz rate limited the request', 429);
+    }
     const reset = Number(response.headers.get('X-RateLimit-Reset-In') || '2');
     await sleep(Math.min(10, Math.max(1, reset)) * 1000);
-    return lbFetch<T>(path, init);
+    return lbFetch<T>(path, { ...init, rateLimitAttempt: attempt + 1 });
   }
 
   const text = await response.text();
-  const body = text ? JSON.parse(text) as T : null;
+  const body = parseListenBrainzBody<T>(text, response.headers.get('content-type'));
   if (cacheKey && (response.ok || response.status === 204 || response.status === 404)) {
     cache.set(cacheKey, { expires: Date.now() + CACHE_TTL_MS, status: response.status, body });
   }
@@ -653,7 +683,6 @@ async function enrichTracks(tracks: ListeningApi.TrackObjectFull[]) {
   const meta = await fetchRecordingMetadata(missing.map(track => track.id));
   const popularity = await fetchRecordingPopularity(missing.map(track => track.id));
   for (const track of missing) applyTrackMeta(track, meta.get(track.id), popularity.get(track.id));
-  await resolveMissingTrackCovers(tracks);
   for (const track of tracks) fillTrackFallback(track);
 }
 
@@ -695,7 +724,6 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
       const meta = await fetchRecordingMetadata(plays.map(play => play.track.id));
       const popularity = await fetchRecordingPopularity(plays.map(play => play.track.id));
       for (const play of plays) applyTrackMeta(play.track, meta.get(play.track.id), popularity.get(play.track.id));
-      await resolveMissingTrackCovers(plays.map(play => play.track));
       for (const play of plays) fillTrackFallback(play.track);
       return plays;
     },
@@ -708,7 +736,6 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
       const meta = await fetchRecordingMetadata(tracks.map(track => track.id));
       const popularity = await fetchRecordingPopularity(tracks.map(track => track.id));
       for (const track of tracks) applyTrackMeta(track, meta.get(track.id), popularity.get(track.id));
-      await resolveMissingTrackCovers(tracks);
       for (const track of tracks) fillTrackFallback(track);
       return tracks;
     },
@@ -737,7 +764,6 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
           external_urls: { spotify: artistOutboundUrl({ id, name: meta?.name || id.replace(/^artist:/, '') }) },
         } as unknown as ListeningApi.ArtistObjectFull;
       }
-      await enrichArtistArtwork(Object.values(artists));
       return artists;
     },
 
