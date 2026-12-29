@@ -11,7 +11,7 @@ import { CARD_THEMES } from '@/utils/cardThemes';
 import { generatePopularityCaption } from '@/utils/visualizationCaptions';
 
 interface PopularityCardProps {
-  tracks: SpotifyApi.TrackObjectFull[];
+  tracks: ListeningApi.TrackObjectFull[];
   onShare?: () => void;
   stats: Stats;
 }

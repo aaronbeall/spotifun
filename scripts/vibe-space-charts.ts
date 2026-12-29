@@ -51,14 +51,14 @@ async function readPlaylist(access: string, id: string): Promise<{ name: string;
   const playlist = await spotify<{
     name: string;
     owner?: { display_name?: string };
-    tracks?: { items?: { track?: SpotifyApi.TrackObjectFull | null }[] };
-    items?: { items?: { item?: SpotifyApi.TrackObjectFull | null }[] };
+    tracks?: { items?: { track?: ListeningApi.TrackObjectFull | null }[] };
+    items?: { items?: { item?: ListeningApi.TrackObjectFull | null }[] };
   }>(access, `/playlists/${id}?fields=name,owner.display_name,tracks.items(track(id,name,popularity,duration_ms,album.release_date,artists(id,name))),items.items(item(id,name,popularity,duration_ms,album.release_date,artists(id,name)))`);
   if (!playlist) return null;
   const raw = [
     ...(playlist.tracks?.items ?? []).map(item => item.track),
     ...(playlist.items?.items ?? []).map(item => item.item),
-  ].filter((track): track is SpotifyApi.TrackObjectFull => !!track?.id);
+  ].filter((track): track is ListeningApi.TrackObjectFull => !!track?.id);
   const tracks = raw.slice(0, 40).map(track => ({
     id: track.id,
     name: track.name,
@@ -131,11 +131,11 @@ async function main() {
       explorers.push({ target: vibe.name, reached: false, available: picks.length, trackNames: picks.map(song => `${song.name} — ${song.artists}`) });
       continue;
     }
-    const details = await spotify<{ tracks: (SpotifyApi.TrackObjectFull | null)[] }>(
+    const details = await spotify<{ tracks: (ListeningApi.TrackObjectFull | null)[] }>(
       access,
       `/tracks?ids=${picks.map(song => song.id).join(',')}`,
     );
-    const tracks: Track[] = (details?.tracks ?? []).filter((track): track is SpotifyApi.TrackObjectFull => !!track?.id).map(track => ({
+    const tracks: Track[] = (details?.tracks ?? []).filter((track): track is ListeningApi.TrackObjectFull => !!track?.id).map(track => ({
       id: track.id,
       name: track.name,
       popularity: track.popularity ?? 0,

@@ -375,7 +375,7 @@ export function calculateGenreVACRSScore(genreString: string): VACRSScore {
 
 /**
  * Score a descriptor/tag against the descriptor vocabulary
- * Used for scoring Last.fm tags and other textual descriptors
+ * Used for scoring MusicBrainz tags and other textual descriptors
  * 
  * @param descriptor - The descriptor/tag to score
  * @returns VACRS scores, or null if not recognized

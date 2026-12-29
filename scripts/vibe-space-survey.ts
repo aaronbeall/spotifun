@@ -4,7 +4,7 @@
  * Writes scripts/vibe-space-survey.json. Not part of the app.
  */
 import fs from 'fs';
-import { calculateGenreStats } from '../src/lib/spotify';
+import { calculateGenreStats } from '../src/lib/listeningStats';
 import { findBestMatchingVibe } from '../src/utils/musicVibesAnalyzer';
 import { MUSIC_VIBES } from '../src/utils/musicVibes';
 import { calculateVACRSScoreDistance, calculateWeightedVACRSScoreWithCoverage } from '../src/utils/musicClassification';
@@ -134,7 +134,7 @@ function targetSpread() {
   });
 }
 
-function classifyStation(tracks: Track[], artists: Record<string, SpotifyApi.ArtistObjectFull>) {
+function classifyStation(tracks: Track[], artists: Record<string, ListeningApi.ArtistObjectFull>) {
   const plays = tracks.map(track => ({
     played_at: '',
     context: null,
@@ -146,7 +146,7 @@ function classifyStation(tracks: Track[], artists: Record<string, SpotifyApi.Art
       artists: track.artists,
       album: { release_date: track.release },
     },
-  })) as unknown as SpotifyApi.PlayHistoryObject[];
+  })) as unknown as ListeningApi.PlayHistoryObject[];
 
   const genreStats = calculateGenreStats(plays, artists);
   const vibe = findBestMatchingVibe(genreStats);
@@ -207,7 +207,7 @@ function classifyStation(tracks: Track[], artists: Record<string, SpotifyApi.Art
   };
 }
 
-function trackVibe(track: Track, artists: Record<string, SpotifyApi.ArtistObjectFull>) {
+function trackVibe(track: Track, artists: Record<string, ListeningApi.ArtistObjectFull>) {
   const genres: GenreStats[] = [];
   const seen = new Map<string, number>();
   for (const artist of track.artists) {
@@ -253,12 +253,12 @@ async function main() {
   const seenSongs = new Set<string>();
 
   for (const entry of found.values()) {
-    const playlist = await spotify<{ name: string; owner: { display_name: string }; tracks: { items: { track: SpotifyApi.TrackObjectFull | null }[] } }>(
+    const playlist = await spotify<{ name: string; owner: { display_name: string }; tracks: { items: { track: ListeningApi.TrackObjectFull | null }[] } }>(
       access,
       `/playlists/${entry.id}?fields=name,owner.display_name,tracks.items(track(id,name,popularity,duration_ms,album.release_date,artists(id,name)))`,
     );
     if (!playlist) continue;
-    const raw = playlist.tracks.items.map(item => item.track).filter((track): track is SpotifyApi.TrackObjectFull => !!track?.id);
+    const raw = playlist.tracks.items.map(item => item.track).filter((track): track is ListeningApi.TrackObjectFull => !!track?.id);
     const tracks: Track[] = raw.slice(0, TOP_N).map(track => ({
       id: track.id,
       name: track.name,
@@ -268,9 +268,9 @@ async function main() {
       artists: track.artists.map(artist => ({ id: artist.id, name: artist.name })),
     }));
     const ids = [...new Set(tracks.flatMap(track => track.artists.map(artist => artist.id)))];
-    const artists: Record<string, SpotifyApi.ArtistObjectFull> = {};
+    const artists: Record<string, ListeningApi.ArtistObjectFull> = {};
     for (let index = 0; index < ids.length; index += 50) {
-      const batch = await spotify<{ artists: SpotifyApi.ArtistObjectFull[] }>(
+      const batch = await spotify<{ artists: ListeningApi.ArtistObjectFull[] }>(
         access,
         `/artists?ids=${ids.slice(index, index + 50).join(',')}`,
       );

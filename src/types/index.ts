@@ -1,8 +1,8 @@
-// App-specific Types (using Spotify API types from @types/spotify-api)
+// App-specific types. Listening objects use the ListeningApi shapes.
 
 export interface TrackStats {
-  track: SpotifyApi.TrackObjectFull;
-  artists: SpotifyApi.ArtistObjectFull[];
+  track: ListeningApi.TrackObjectFull;
+  artists: ListeningApi.ArtistObjectFull[];
   playCount: number;
   firstPlayed: string;
   lastPlayed: string;
@@ -10,7 +10,7 @@ export interface TrackStats {
 }
 
 export interface ArtistStats {
-  artist: SpotifyApi.ArtistObjectFull;
+  artist: ListeningApi.ArtistObjectFull;
   playCount: number;
   uniqueTracks: number;
   totalDuration: number;
@@ -68,7 +68,7 @@ export interface UserRanking {
 export interface UserProfile {
   id: string;
   display_name: string;
-  images: SpotifyApi.ImageObject[];
+  images: ListeningApi.ImageObject[];
   email?: string;
   product?: string;
   followers?: {
@@ -96,11 +96,11 @@ export interface StatsOverview {
 export type TimeRange = 'short_term' | 'medium_term' | 'long_term';
 export type DataMode = 'recent' | 'topArtists' | 'topTracks' | 'playlist';
 
-/** One Spotify time range, summarized so a view can be set next to the others. */
+/** One time range, summarized so a view can be set next to the others. */
 export interface EraSnapshot {
   timeRange: TimeRange;
   label: string;
-  /** Average popularity, 0–100. Top tracks when Spotify returns them, otherwise top artists. */
+  /** Average popularity, 0–100. Top tracks when they are available, otherwise top artists. */
   popularity: number;
   /** Share of artists outside the biggest genre family, same ratio as the profile overview. */
   genreDiversity: number;
@@ -114,7 +114,7 @@ export interface ErasResponse {
   eras: EraSnapshot[];
 }
 
-/** Saved-tracks library, which Spotify does not return from the playlists endpoint. */
+/** Loved-tracks library, kept separate from the playlist list. */
 export const LIKED_SONGS_ID = 'liked';
 
 /** How many songs from a playlist are included in profile stats. */
@@ -142,13 +142,13 @@ export interface PlaylistAnalysis extends PlaylistSelection {
   analyzed: number;
 }
 
-/** A Spotify top artist plus how many times they appear in the recent-plays window. */
-export interface TopArtistItem extends SpotifyApi.ArtistObjectFull {
+/** A top artist plus how many times they appear in the recent-plays window. */
+export interface TopArtistItem extends ListeningApi.ArtistObjectFull {
   recentPlays: number;
 }
 
-/** A Spotify top track plus how many times it appears in the recent-plays window. */
-export interface TopTrackItem extends SpotifyApi.TrackObjectFull {
+/** A top track plus how many times it appears in the recent-plays window. */
+export interface TopTrackItem extends ListeningApi.TrackObjectFull {
   recentPlays: number;
   /** Latest play in that window. Absent when the track was not played recently. */
   lastPlayed?: string;
@@ -167,7 +167,7 @@ export interface NowPlaying {
 
 export interface Stats {
   overview: StatsOverview;
-  recentlyPlayed: SpotifyApi.PlayHistoryObject[];
+  recentlyPlayed: ListeningApi.PlayHistoryObject[];
   tracks: TrackStats[];
   artists: ArtistStats[];
   genres: GenreStats[];
@@ -178,12 +178,9 @@ export interface Stats {
   mode: DataMode;
   /** Present when `mode` is `playlist`. */
   playlist?: PlaylistAnalysis;
-  /** Artists whose genres couldn't be enriched with Last.fm (rate limit or API error); omitted when 0 */
-  lastFmUnavailableCount?: number;
   /** Genre labels from this view that matched neither the taxonomy nor the mood vocabulary. */
   unmatchedGenres?: string[];
   debugGenreData?: ArtistGenreDebugInfo[]; // Dev-only: always returned when NODE_ENV=development
-  debugLastFmStatus?: LastFmDebugStatus;
 }
 
 /**
@@ -199,20 +196,16 @@ export type GenreMatchKind = 'exact' | 'alias' | 'partial' | 'keyword' | 'descri
 
 export interface GenreTagDebugInfo {
   tag: string;
-  source: 'spotify' | 'lastfm';
+  source: 'musicbrainz';
   kind: GenreMatchKind;
   /** Taxonomy node the tag resolved to */
   node: string | null;
   /** Node whose scores were actually used (differs from `node` when inherited from a parent) */
   scoresFrom: string | null;
-  /** Last.fm tag weight (0-100, relative to the artist's top tag) */
-  weight?: number;
-  /** Dropped by the Last.fm junk-tag filter before classification */
+  /** Dropped by the junk-tag filter before classification */
   filteredAsJunk?: boolean;
   usedInScoring: boolean;
 }
-
-export type LastFmDebugStatus = 'on' | 'disabled' | 'no-api-key';
 
 interface TopGenre {
   genre: string;
@@ -221,8 +214,6 @@ interface TopGenre {
 
 export interface ArtistGenreDebugInfo {
   artistName: string;
-  /** Last.fm returned tags for this artist (it is only queried for artists with 0-2 Spotify genres) */
-  hasLastFmData: boolean;
   tags: GenreTagDebugInfo[];
   vacrsScores: VACRSScore | null;
   coverage: number; // 0-1 scale

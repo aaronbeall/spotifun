@@ -3,7 +3,7 @@
  * Genre Taxonomy Validation Script
  * 
  * Validates the genre taxonomy structure and tests classification accuracy
- * on real Spotify genre strings.
+ * on real genre strings.
  */
 
 import { printValidationResults } from '../src/utils/genreValidation';

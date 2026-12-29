@@ -6,7 +6,7 @@ import { SIGNATURE_EASE } from '@/utils/easing';
 const BAR_STAGGER = 0.04;
 const BAR_DURATION = 0.5;
 
-export function getHistogramData(tracks: SpotifyApi.TrackObjectFull[]) {
+export function getHistogramData(tracks: ListeningApi.TrackObjectFull[]) {
   // Bin track popularity into 10 buckets (0-10, 11-20, ..., 91-100)
   const bins = Array(10).fill(0);
   tracks.forEach(track => {
@@ -17,7 +17,7 @@ export function getHistogramData(tracks: SpotifyApi.TrackObjectFull[]) {
   return bins;
 }
 
-export function getTracksInBin(tracks: SpotifyApi.TrackObjectFull[], binIdx: number) {
+export function getTracksInBin(tracks: ListeningApi.TrackObjectFull[], binIdx: number) {
   return tracks.filter(track => {
     const pop = track.popularity || 0;
     return Math.min(9, Math.floor(pop / 10)) === binIdx;
@@ -25,7 +25,7 @@ export function getTracksInBin(tracks: SpotifyApi.TrackObjectFull[], binIdx: num
 }
 
 interface PopularityHistogramProps {
-  tracks: SpotifyApi.TrackObjectFull[];
+  tracks: ListeningApi.TrackObjectFull[];
   large?: boolean;
   interactive?: boolean;
 }

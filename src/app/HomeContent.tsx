@@ -134,7 +134,7 @@ export default function HomeContent() {
               </Link>
             </div>
             <p className="mt-5 text-sm text-gray-500">
-              Spotify still plays the music. ListenBrainz keeps the history. Spotifun reads that history.
+              Spotify still plays the music. Reading the history used to be simple for a small app, until it wasn&apos;t. ListenBrainz keeps the history. Spotifun reads that history.
               {' '}
               <Link href="/connect" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-200">See how to connect</Link>.
             </p>

@@ -5,7 +5,6 @@
 // - Hierarchical genre taxonomy with parent fallback
 // - Whole-word matching to avoid false positives
 // - Unknown genre tracking with coverage metrics
-// - External API integration (Last.fm) for thin genres
 
 import { GenreStats, VACRSScore } from '@/types';
 import { 

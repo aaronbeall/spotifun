@@ -21,7 +21,6 @@ export async function GET(request: NextRequest): Promise<NextResponse<Stats | { 
       mode,
       playlist,
       includeDebug: process.env.NODE_ENV === 'development',
-      debugLastFmStatus: 'disabled',
     });
 
     return new NextResponse<Stats>(JSON.stringify(stats, stripInternalFields), {

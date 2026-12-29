@@ -5,7 +5,7 @@ export interface PopularityAnalysis {
   range: [number, number]
 }
 
-export function analyzePopularity(tracks: SpotifyApi.TrackObjectFull[]): PopularityAnalysis {
+export function analyzePopularity(tracks: ListeningApi.TrackObjectFull[]): PopularityAnalysis {
   if (!tracks.length) {
     return {
       label: 'No Data',
@@ -85,7 +85,7 @@ export function analyzePopularity(tracks: SpotifyApi.TrackObjectFull[]): Popular
   };
 }
 
-export function getPopularityExtremes(tracks: SpotifyApi.TrackObjectFull[]) {
+export function getPopularityExtremes(tracks: ListeningApi.TrackObjectFull[]) {
   const mostPopularTrack = tracks.reduce((max, t) => (t.popularity || 0) > (max.popularity || -1) ? t : max, tracks[0]);
   const leastPopularTrack = tracks.reduce((min, t) => (t.popularity || 0) < (min.popularity || 101) ? t : min, tracks[0]);
   const maxPopularity = Math.max(...tracks.map(t => t.popularity || 0));

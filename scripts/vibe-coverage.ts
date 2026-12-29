@@ -9,7 +9,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { calculateGenreStats } from '../src/lib/spotify';
+import { calculateGenreStats } from '../src/lib/listeningStats';
 import { findBestMatchingVibe } from '../src/utils/musicVibesAnalyzer';
 import { MUSIC_VIBES } from '../src/utils/musicVibes';
 import { calculateVACRSScoreDistance, calculateWeightedVACRSScoreWithCoverage } from '../src/utils/musicClassification';
@@ -120,9 +120,9 @@ async function refreshCorpus(): Promise<Corpus> {
     const playlist = await spotify<{
       name: string;
       owner?: { display_name?: string };
-      tracks?: { items?: { track?: SpotifyApi.TrackObjectFull | null }[] };
+      tracks?: { items?: { track?: ListeningApi.TrackObjectFull | null }[] };
     }>(access, `/playlists/${entry.id}?fields=name,owner.display_name,tracks.items(track(id,name,popularity,duration_ms,album.release_date,artists(id,name)))`);
-    const raw = (playlist?.tracks?.items ?? []).map(item => item.track).filter((track): track is SpotifyApi.TrackObjectFull => !!track?.id).slice(0, TOP_N);
+    const raw = (playlist?.tracks?.items ?? []).map(item => item.track).filter((track): track is ListeningApi.TrackObjectFull => !!track?.id).slice(0, TOP_N);
     if (!playlist || raw.length === 0) {
       console.error(`skip ${entry.id} ${entry.name}`);
       continue;
@@ -226,8 +226,8 @@ function classifyPlaylist(playlist: CorpusPlaylist, corpus: Corpus) {
     played_at: '',
     context: null,
     track: { ...track, album: { release_date: track.release } },
-  })) as unknown as SpotifyApi.PlayHistoryObject[];
-  const genreStats = calculateGenreStats(plays, artistDetails as Record<string, SpotifyApi.ArtistObjectFull>);
+  })) as unknown as ListeningApi.PlayHistoryObject[];
+  const genreStats = calculateGenreStats(plays, artistDetails as Record<string, ListeningApi.ArtistObjectFull>);
   const vibe = findBestMatchingVibe(genreStats);
   const ranked = MUSIC_VIBES
     .map(item => ({ name: item.name, distance: calculateVACRSScoreDistance(vibe.score, item.targetScore) }))

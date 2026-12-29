@@ -1,16 +1,16 @@
 /**
  * ListenBrainz client and adapters.
  *
- * Live listening data is mapped into the Spotify-shaped objects the stats
+ * Live listening data is mapped into the listening objects the stats
  * pipeline and dashboard already understand. Public reads need no user token.
  */
 
-import { isJunkTag } from '@/utils/lastfm';
+import { isJunkTag } from '@/utils/junkTags';
 import { artistOutboundUrl, recordingOutboundUrl } from '@/lib/outboundLinks';
 import type { TimeRange } from '@/types';
 import { LIKED_SONGS_ID, PLAYLIST_ANALYSIS_CAP } from '@/types';
-import type { PlaylistCollection } from '@/lib/spotify';
-import type { LastFmEnhancedArtist } from '@/lib/spotify';
+import type { PlaylistCollection } from '@/lib/listeningStats';
+import type { PipelineArtist } from '@/lib/listeningStats';
 import type { ListeningDataSource } from '@/lib/statsPipeline';
 
 const API_ROOT = 'https://api.listenbrainz.org';
@@ -183,21 +183,21 @@ function trackId(listen: LbListen): string {
     || `track:${meta?.artist_name ?? ''}|${meta?.track_name ?? ''}`;
 }
 
-export function artistsFromListen(listen: LbListen): SpotifyApi.ArtistObjectSimplified[] {
+export function artistsFromListen(listen: LbListen): ListeningApi.ArtistObjectSimplified[] {
   const meta = listen.track_metadata;
   const mapped = meta?.mbid_mapping?.artists;
   if (mapped?.length) {
     return mapped.map(artist => ({
       id: artistId(artist.artist_credit_name || meta?.artist_name || 'Unknown artist', artist.artist_mbid),
       name: artist.artist_credit_name || meta?.artist_name || 'Unknown artist',
-    })) as SpotifyApi.ArtistObjectSimplified[];
+    })) as ListeningApi.ArtistObjectSimplified[];
   }
   const name = meta?.artist_name || 'Unknown artist';
   const mbid = meta?.mbid_mapping?.artist_mbids?.[0] || meta?.additional_info?.artist_mbids?.[0];
-  return [{ id: artistId(name, mbid), name }] as SpotifyApi.ArtistObjectSimplified[];
+  return [{ id: artistId(name, mbid), name }] as ListeningApi.ArtistObjectSimplified[];
 }
 
-export function trackFromListen(listen: LbListen, popularity = 0): SpotifyApi.TrackObjectFull {
+export function trackFromListen(listen: LbListen, popularity = 0): ListeningApi.TrackObjectFull {
   const meta = listen.track_metadata ?? {};
   const mapping = meta.mbid_mapping;
   const image = coverArtUrl(mapping?.caa_release_mbid, mapping?.caa_id);
@@ -219,17 +219,17 @@ export function trackFromListen(listen: LbListen, popularity = 0): SpotifyApi.Tr
     external_urls: {
       spotify: recordingOutboundUrl(mapping?.recording_mbid, name, artists[0]?.name),
     },
-  } as SpotifyApi.TrackObjectFull;
+  } as ListeningApi.TrackObjectFull;
 }
 
-export function playFromListen(listen: LbListen): SpotifyApi.PlayHistoryObject {
+export function playFromListen(listen: LbListen): ListeningApi.PlayHistoryObject {
   const playedAt = listen.listened_at
     ? new Date(listen.listened_at * 1000).toISOString()
     : new Date().toISOString();
-  return { played_at: playedAt, track: trackFromListen(listen) } as SpotifyApi.PlayHistoryObject;
+  return { played_at: playedAt, track: trackFromListen(listen) } as ListeningApi.PlayHistoryObject;
 }
 
-export function trackFromStat(recording: LbStatRecording): SpotifyApi.TrackObjectFull {
+export function trackFromStat(recording: LbStatRecording): ListeningApi.TrackObjectFull {
   const artists = (recording.artists?.length
     ? recording.artists.map(artist => ({
       id: artistId(artist.artist_credit_name || recording.artist_name || 'Unknown artist', artist.artist_mbid),
@@ -238,7 +238,7 @@ export function trackFromStat(recording: LbStatRecording): SpotifyApi.TrackObjec
     : [{
       id: artistId(recording.artist_name || 'Unknown artist', recording.artist_mbids?.[0]),
       name: recording.artist_name || 'Unknown artist',
-    }]) as SpotifyApi.ArtistObjectSimplified[];
+    }]) as ListeningApi.ArtistObjectSimplified[];
   const image = coverArtUrl(recording.caa_release_mbid, recording.caa_id);
   return {
     id: recording.recording_mbid || `track:${recording.artist_name}|${recording.track_name}`,
@@ -255,10 +255,10 @@ export function trackFromStat(recording: LbStatRecording): SpotifyApi.TrackObjec
     external_urls: {
       spotify: recordingOutboundUrl(recording.recording_mbid, recording.track_name || 'Unknown track', recording.artist_name),
     },
-  } as SpotifyApi.TrackObjectFull;
+  } as ListeningApi.TrackObjectFull;
 }
 
-export function artistFromStat(artist: LbStatArtist): SpotifyApi.ArtistObjectFull {
+export function artistFromStat(artist: LbStatArtist): ListeningApi.ArtistObjectFull {
   const name = artist.artist_name || 'Unknown artist';
   const id = artistId(name, artist.artist_mbid);
   return {
@@ -268,7 +268,7 @@ export function artistFromStat(artist: LbStatArtist): SpotifyApi.ArtistObjectFul
     images: [],
     popularity: 0,
     external_urls: { spotify: artistOutboundUrl({ id, name }) },
-  } as unknown as SpotifyApi.ArtistObjectFull;
+  } as unknown as ListeningApi.ArtistObjectFull;
 }
 
 export function genresFromTags(tags: TagRow[] | undefined): string[] {
@@ -358,9 +358,9 @@ async function fetchStatRecordings(username: string, timeRange: TimeRange, limit
   return body?.payload?.recordings ?? null;
 }
 
-function rankFromListens(listens: LbListen[], limit: number): { tracks: SpotifyApi.TrackObjectFull[]; artists: SpotifyApi.ArtistObjectFull[] } {
-  const trackCounts = new Map<string, { track: SpotifyApi.TrackObjectFull; count: number }>();
-  const artistCounts = new Map<string, { artist: SpotifyApi.ArtistObjectFull; count: number }>();
+function rankFromListens(listens: LbListen[], limit: number): { tracks: ListeningApi.TrackObjectFull[]; artists: ListeningApi.ArtistObjectFull[] } {
+  const trackCounts = new Map<string, { track: ListeningApi.TrackObjectFull; count: number }>();
+  const artistCounts = new Map<string, { artist: ListeningApi.ArtistObjectFull; count: number }>();
   for (const listen of listens) {
     const track = trackFromListen(listen);
     const existing = trackCounts.get(track.id);
@@ -452,7 +452,7 @@ async function fetchRecordingPopularity(ids: string[]): Promise<Map<string, numb
   return result;
 }
 
-function applyTrackMeta(track: SpotifyApi.TrackObjectFull, meta?: { length?: number; date?: string; year?: number }, popularity?: number) {
+function applyTrackMeta(track: ListeningApi.TrackObjectFull, meta?: { length?: number; date?: string; year?: number }, popularity?: number) {
   if (meta?.length && !track.duration_ms) track.duration_ms = meta.length;
   if (meta?.date) track.album.release_date = meta.date;
   else if (meta?.year) track.album.release_date = String(meta.year);
@@ -540,7 +540,7 @@ function recordingIdFromIdentifier(identifier?: string[] | string): string | und
   return id && PLAYLIST_ID_PATTERN.test(id) ? id : undefined;
 }
 
-function trackFromJspf(track: JspfTrack): SpotifyApi.TrackObjectFull {
+function trackFromJspf(track: JspfTrack): ListeningApi.TrackObjectFull {
   const extra = track.extension?.['https://musicbrainz.org/doc/jspf#track'];
   const meta = extra?.additional_metadata;
   const artists = (meta?.artists?.length
@@ -548,7 +548,7 @@ function trackFromJspf(track: JspfTrack): SpotifyApi.TrackObjectFull {
       id: artistId(artist.artist_credit_name || track.creator || 'Unknown artist', artist.artist_mbid),
       name: artist.artist_credit_name || track.creator || 'Unknown artist',
     }))
-    : [{ id: artistId(track.creator || 'Unknown artist'), name: track.creator || 'Unknown artist' }]) as SpotifyApi.ArtistObjectSimplified[];
+    : [{ id: artistId(track.creator || 'Unknown artist'), name: track.creator || 'Unknown artist' }]) as ListeningApi.ArtistObjectSimplified[];
   const image = coverArtUrl(meta?.caa_release_mbid, meta?.caa_id);
   const id = recordingIdFromIdentifier(track.identifier) || `track:${track.creator}|${track.title}`;
   return {
@@ -566,7 +566,7 @@ function trackFromJspf(track: JspfTrack): SpotifyApi.TrackObjectFull {
     external_urls: {
       spotify: recordingOutboundUrl(recordingIdFromIdentifier(track.identifier), track.title || 'Unknown track', artists[0]?.name),
     },
-  } as SpotifyApi.TrackObjectFull;
+  } as ListeningApi.TrackObjectFull;
 }
 
 export async function getPlaylistCollection(username: string, playlistId: string): Promise<PlaylistCollection> {
@@ -587,7 +587,7 @@ export async function getPlaylistCollection(username: string, playlistId: string
   };
 }
 
-async function enrichTracks(tracks: SpotifyApi.TrackObjectFull[]) {
+async function enrichTracks(tracks: ListeningApi.TrackObjectFull[]) {
   const missing = tracks.filter(track => !track.duration_ms || !track.album.release_date || !track.popularity);
   if (missing.length === 0) return;
   const meta = await fetchRecordingMetadata(missing.map(track => track.id));
@@ -659,7 +659,7 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
         fetchArtistMetadata(unique),
         fetchArtistPopularity(unique),
       ]);
-      const artists: Record<string, SpotifyApi.ArtistObjectFull> = {};
+      const artists: Record<string, ListeningApi.ArtistObjectFull> = {};
       for (const id of unique) {
         const meta = metadata.get(id);
         artists[id] = {
@@ -669,27 +669,24 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
           images: [],
           popularity: popularity.get(id) ?? 0,
           external_urls: { spotify: artistOutboundUrl({ id, name: meta?.name || id.replace(/^artist:/, '') }) },
-        } as unknown as SpotifyApi.ArtistObjectFull;
+        } as unknown as ListeningApi.ArtistObjectFull;
       }
       return artists;
     },
 
-    async enhanceArtists(artists: LastFmEnhancedArtist[]) {
+    async enhanceArtists(artists: PipelineArtist[]) {
       const detailed = await source.fetchArtistsByIds(artists.map(artist => artist.id));
-      return {
-        artists: artists.map(artist => {
-          const full = detailed[artist.id];
-          const genres = full?.genres?.length ? full.genres : (artist.genres ?? []);
-          return {
-            ...artist,
-            ...full,
-            name: artist.name || full?.name || artist.id,
-            genres,
-            _spotifyGenres: genres,
-          };
-        }),
-        lastFmUnavailable: [],
-      };
+      return artists.map(artist => {
+        const full = detailed[artist.id];
+        const genres = full?.genres?.length ? full.genres : (artist.genres ?? []);
+        return {
+          ...artist,
+          ...full,
+          name: artist.name || full?.name || artist.id,
+          genres,
+          _sourceGenres: genres,
+        };
+      });
     },
   };
 
