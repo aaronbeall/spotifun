@@ -1,5 +1,5 @@
 import { Headphones, Users, Music, Clock, Sparkles, Palette, Disc, Disc3, Disc2, TrendingUp, Star, RefreshCw, CloudAlert, Heart, ChevronDown, ListMusic, Check, Loader2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Stats, TimeRange, DataMode, PlaylistSelection, PlaylistSummary, PlaylistsResponse, LIKED_SONGS_ID } from '@/types';
 import { formatNumber, formatDuration, formatRelativeTime, getGenreColorClass, cn } from "@/utils";
@@ -9,6 +9,7 @@ import { StatCard } from './StatCard';
 import { MetricInfo } from '../MetricInfo';
 import { getMetricDescription } from '@/utils/metricDescriptions';
 import { noteApiCall } from '@/lib/records/observe';
+import { defaultPlaylistSelection, lovedTracksAreOffered } from '@/lib/playlistOffer';
 
 const DATA_MODES = [
   { id: 'recent' as const, label: 'Recently Played', icon: Clock },
@@ -42,6 +43,8 @@ interface MusicProfileProps {
   lastFetched: Date | null;
   isRefreshing: boolean;
   onRefresh: () => void;
+  /** Example profile has no ListenBrainz playlist list. */
+  demo?: boolean;
 }
 
 function formatTrackCount(count: number): string {
@@ -108,7 +111,8 @@ export default function MusicProfile({
   onLikedSongsNeedsReconnect,
   lastFetched, 
   isRefreshing, 
-  onRefresh 
+  onRefresh,
+  demo = false,
 }: MusicProfileProps) {
   // The switcher can move to the requested source immediately. Card content stays
   // on the last loaded stats until the request finishes, so the section doesn't blank out.
@@ -147,6 +151,7 @@ export default function MusicProfile({
   }, [stats.playlist]);
 
   const loadPlaylists = async () => {
+    if (demo) return;
     if (playlistMenu.status === 'loading' || playlistMenu.status === 'ready') return;
     setPlaylistMenu(menu => ({ ...menu, status: 'loading' }));
     try {
@@ -154,16 +159,26 @@ export default function MusicProfile({
       if (response.ok) noteApiCall('playlists', true);
       if (!response.ok) throw new Error('Failed to load playlists');
       const data: PlaylistsResponse = await response.json();
-      setPlaylistMenu({ status: 'ready', likedSongs: data.likedSongs, playlists: data.playlists });
+      const likedSongs = lovedTracksAreOffered(data.likedSongs) ? data.likedSongs : null;
+      setPlaylistMenu({ status: 'ready', likedSongs, playlists: data.playlists });
       if (data.likedSongsNeedsReconnect) onLikedSongsNeedsReconnect(true);
       const match = data.playlists.find(playlist => playlist.id === selectedPlaylist.id)
-        ?? (selectedPlaylist.id === LIKED_SONGS_ID ? data.likedSongs : null);
+        ?? (selectedPlaylist.id === LIKED_SONGS_ID ? likedSongs : null);
       if (match) onPlaylistResolved(match);
+      else if (!selectedPlaylist.id || selectedPlaylist.id === LIKED_SONGS_ID) {
+        onPlaylistResolved(defaultPlaylistSelection(likedSongs, data.playlists));
+      }
     } catch (error) {
       console.error('Error fetching playlists:', error);
       setPlaylistMenu(menu => ({ ...menu, status: 'error' }));
     }
   };
+
+  useEffect(() => {
+    void loadPlaylists();
+    // Load once so the playlist control can hide empty Loved Tracks before it is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo]);
   
   // Calculate metrics and labels based on mode
   const { avgMetric, avgMetricLabel, uniquenessDescription, totalListeningLabel } = useMemo(() => {
@@ -241,7 +256,14 @@ export default function MusicProfile({
                   <span className="absolute inset-0 -z-10 rounded-full bg-pink-500 shadow-md" />
                 )}
                 <button
-                  onClick={() => onPlaylistSelect(selectedPlaylist)}
+                  onClick={() => {
+                    if (!selectedPlaylist.id) {
+                      setPlaylistMenuOpen(true);
+                      void loadPlaylists();
+                      return;
+                    }
+                    onPlaylistSelect(selectedPlaylist);
+                  }}
                   disabled={isLoadingTimeRange}
                   className="flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-l-full text-xs font-medium transition-colors focus:outline-none disabled:opacity-50 hover:text-white"
                 >
@@ -269,14 +291,18 @@ export default function MusicProfile({
                       sideOffset={8}
                       className="z-50 w-72 max-h-80 overflow-y-auto bg-gray-800 border border-gray-700 rounded-lg shadow-xl py-1"
                     >
-                      <PlaylistMenuItem
-                        playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Loved Tracks', trackCount: 0 }}
-                        selected={selectedPlaylist.id === LIKED_SONGS_ID}
-                        needsReconnect={likedSongsNeedsReconnect}
-                        hideCount={playlistMenu.likedSongs == null && !likedSongsNeedsReconnect}
-                        onSelect={onPlaylistSelect}
-                      />
-                      <DropdownMenu.Separator className="h-px bg-gray-700 my-1" />
+                      {(demo || lovedTracksAreOffered(playlistMenu.likedSongs) || likedSongsNeedsReconnect) && (
+                        <>
+                          <PlaylistMenuItem
+                            playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Loved Tracks', trackCount: 0 }}
+                            selected={selectedPlaylist.id === LIKED_SONGS_ID}
+                            needsReconnect={likedSongsNeedsReconnect}
+                            hideCount={playlistMenu.likedSongs == null && !likedSongsNeedsReconnect}
+                            onSelect={onPlaylistSelect}
+                          />
+                          <DropdownMenu.Separator className="h-px bg-gray-700 my-1" />
+                        </>
+                      )}
                       {playlistMenu.status === 'loading' && (
                         <div className="px-3 py-2 text-xs text-white/40">Loading playlists…</div>
                       )}
@@ -291,7 +317,7 @@ export default function MusicProfile({
                           onSelect={onPlaylistSelect}
                         />
                       ))}
-                      {playlistMenu.status === 'ready' && playlistMenu.playlists.length === 0 && (
+                      {playlistMenu.status === 'ready' && playlistMenu.playlists.length === 0 && !lovedTracksAreOffered(playlistMenu.likedSongs) && (
                         <div className="px-3 py-2 text-xs text-white/40">No playlists yet</div>
                       )}
                     </DropdownMenu.Content>

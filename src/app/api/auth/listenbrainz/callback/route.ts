@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangeCode, fetchUserInfo, usernameFromIdToken } from '@/lib/metabrainzAuth';
 import {
-  OAUTH_NONCE_COOKIE,
   OAUTH_STATE_COOKIE,
   OAUTH_VERIFIER_COOKIE,
   appOrigin,
@@ -18,7 +17,6 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get('state');
   const expectedState = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
   const verifier = request.cookies.get(OAUTH_VERIFIER_COOKIE)?.value;
-  const nonce = request.cookies.get(OAUTH_NONCE_COOKIE)?.value;
 
   const fail = (reason: string) => {
     const response = NextResponse.redirect(`${origin}/connect?error=${reason}`);
@@ -27,7 +25,7 @@ export async function GET(request: NextRequest) {
   };
 
   if (error) return fail(error === 'access_denied' ? 'access_denied' : 'auth_failed');
-  if (!code || !state || !expectedState || state !== expectedState || !verifier || !nonce) {
+  if (!code || !state || !expectedState || state !== expectedState || !verifier) {
     return fail('auth_failed');
   }
 

@@ -11,7 +11,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<PlaylistsR
       getLovedSummary(session.username),
     ]);
     return NextResponse.json({
-      likedSongs,
+      likedSongs: likedSongs.trackCount > 0 ? likedSongs : null,
       likedSongsNeedsReconnect: false,
       playlists,
     });

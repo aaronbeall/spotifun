@@ -10,10 +10,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const state = randomToken();
-    const nonce = randomToken();
     const { verifier, challenge } = createPkcePair();
-    const response = NextResponse.redirect(buildAuthorizeUrl({ origin, state, nonce, challenge }));
-    setOAuthCookies(response, { state, verifier, nonce });
+    const response = NextResponse.redirect(buildAuthorizeUrl({ origin, state, challenge }));
+    setOAuthCookies(response, { state, verifier });
     return response;
   } catch (error) {
     console.error('Error starting ListenBrainz sign-in:', error);

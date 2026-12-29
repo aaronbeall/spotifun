@@ -32,6 +32,7 @@ import { trackUnlock } from '@/lib/analytics';
 import { noteApiCall, observeLogin, observeStatsResult, resetObservation, setActiveUser, type JournalNews } from '@/lib/records/observe';
 
 import { UserProfile, Stats, TimeRange, DataMode, PlaylistSelection, LIKED_SONGS_ID } from '@/types';
+import { PLAYLIST_PLACEHOLDER } from '@/lib/playlistOffer';
 
 interface DashboardContentProps {
   /** Render a made-up listener from the /api/demo endpoints instead of the signed-in ListenBrainz account */
@@ -63,10 +64,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [isLoadingLists, setIsLoadingLists] = useState(false);
   const [playLimit, setPlayLimit] = useState<number>(50);
   const [dataMode, setDataMode] = useState<DataMode>('recent');
-  const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSelection>({
-    id: LIKED_SONGS_ID,
-    name: 'Loved Tracks',
-  });
+  const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSelection>(
+    demo ? { id: LIKED_SONGS_ID, name: 'Loved Tracks' } : PLAYLIST_PLACEHOLDER,
+  );
   const [likedSongsNeedsReconnect, setLikedSongsNeedsReconnect] = useState(false);
   const [showAllArtists, setShowAllArtists] = useState(false);
   const [showAllTracks, setShowAllTracks] = useState(false);
@@ -96,7 +96,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [sampleName, setSampleName] = useState<string | null>(null);
   const sampleIdRef = useRef<string | null>(null);
   const sampleRequest = useRef(0);
-  const profileBeforeSample = useRef<{ mode: DataMode } | null>(null);
+  const profileBeforeSample = useRef<{ mode: DataMode; playlist: PlaylistSelection } | null>(null);
 
   const acceptStats = useCallback((statsData: Stats, options?: { replaceLists?: boolean; record?: boolean }) => {
     setStats(statsData);
@@ -166,13 +166,16 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     sampleIdRef.current = null;
     setSampleId(null);
     setSampleName(null);
-    if (wasActive) setSelectedPlaylist({ id: LIKED_SONGS_ID, name: 'Loved Tracks' });
+    if (wasActive) {
+      const previous = profileBeforeSample.current?.playlist;
+      setSelectedPlaylist(previous?.id ? previous : (demo ? { id: LIKED_SONGS_ID, name: 'Loved Tracks' } : PLAYLIST_PLACEHOLDER));
+    }
     return wasActive;
-  }, []);
+  }, [demo]);
 
   const loadSample = useCallback(async (id: string) => {
     const request = ++sampleRequest.current;
-    if (!sampleIdRef.current) profileBeforeSample.current = { mode: dataMode };
+    if (!sampleIdRef.current) profileBeforeSample.current = { mode: dataMode, playlist: selectedPlaylist };
     const response = await fetch(`/api/dev/sample-playlists?id=${encodeURIComponent(id)}`);
     if (!response.ok) throw new Error('sample');
     const statsData: Stats = await response.json();
@@ -184,7 +187,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setSelectedPlaylist({ id: statsData.playlist?.id ?? id, name });
     setDataMode('playlist');
     acceptStats(statsData, { replaceLists: true, record: false });
-  }, [acceptStats, dataMode]);
+  }, [acceptStats, dataMode, selectedPlaylist]);
 
   useEffect(() => {
     fetchAll(timeRange, playLimit, dataMode)
@@ -265,6 +268,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
   const handlePlaylistSelect = async (playlist: PlaylistSelection) => {
     const leavingSample = sampleIdRef.current !== null;
+    if (!playlist.id) return;
     if (playlist.id === LIKED_SONGS_ID && likedSongsNeedsReconnect) {
       window.location.href = '/connect';
       return;
@@ -604,6 +608,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
             onPlaylistResolved={setSelectedPlaylist}
             likedSongsNeedsReconnect={likedSongsNeedsReconnect}
             onLikedSongsNeedsReconnect={setLikedSongsNeedsReconnect}
+            demo={demo}
             onPlayLimitChange={async (newLimit) => {
               const leavingSample = sampleIdRef.current !== null;
               const mode = leavingSample ? modeBeforeSample() : dataMode;

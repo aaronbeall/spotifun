@@ -74,12 +74,11 @@ export function clearSessionCookies(response: NextResponse) {
 
 export function setOAuthCookies(
   response: NextResponse,
-  values: { state: string; verifier: string; nonce: string },
+  values: { state: string; verifier: string },
 ) {
   const base = cookieBase();
   response.cookies.set(OAUTH_STATE_COOKIE, values.state, { ...base, maxAge: OAUTH_MAX_AGE });
   response.cookies.set(OAUTH_VERIFIER_COOKIE, values.verifier, { ...base, maxAge: OAUTH_MAX_AGE });
-  response.cookies.set(OAUTH_NONCE_COOKIE, values.nonce, { ...base, maxAge: OAUTH_MAX_AGE });
 }
 
 export function appOrigin(request: NextRequest): string {

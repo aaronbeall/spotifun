@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'crypto';
 const AUTHORIZE_URL = 'https://metabrainz.org/oauth2/authorize';
 const TOKEN_URL = 'https://metabrainz.org/oauth2/token';
 const USERINFO_URL = 'https://metabrainz.org/oauth2/userinfo';
-const SCOPES = 'openid profile';
+const SCOPES = 'profile';
 
 export class AuthConfigError extends Error {
   constructor(message = 'ListenBrainz sign-in is not configured') {
@@ -55,7 +55,6 @@ export function randomToken(): string {
 export function buildAuthorizeUrl(options: {
   origin: string;
   state: string;
-  nonce: string;
   challenge: string;
 }): string {
   const params = new URLSearchParams({
@@ -64,7 +63,6 @@ export function buildAuthorizeUrl(options: {
     redirect_uri: redirectUri(options.origin),
     scope: SCOPES,
     state: options.state,
-    nonce: options.nonce,
     code_challenge: options.challenge,
     code_challenge_method: 'S256',
   });
