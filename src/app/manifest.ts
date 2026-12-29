@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Spotifun',
     short_name: 'Spotifun',
-    description: 'Get nerdy about your Spotify listening: vibes, genre maps, a listener persona and silly badges.',
+    description: 'Get nerdy about your listening: vibes, genre maps, a listener persona and silly badges.',
     // Signed-in listeners land on their profile; anyone else is sent home by the dashboard.
     start_url: '/dashboard?source=pwa',
     scope: '/',

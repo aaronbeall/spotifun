@@ -2,7 +2,7 @@
  * Spotifun service worker. Kept small on purpose:
  * - Pages: network first, falling back to the last copy, then to /offline.html.
  * - Build assets and app images (/_next/static, /vibes, /personas, /home): cache first.
- * - /api and anything off-site: never touched, so Spotify data is never cached here.
+ * - /api and anything off-site: never touched, so listening data is never cached here.
  * Bump VERSION to drop old caches on the next visit.
  */
 const VERSION = 'v1';
