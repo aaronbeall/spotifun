@@ -11,6 +11,7 @@ import type { Stats } from '@/types';
 
 const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 5000;
 const MBID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const COVER_ART_CREDIT = 'Cover Art Archive';
@@ -26,6 +27,8 @@ const cache = new Map<string, CacheEntry<unknown>>();
 export interface ArtworkImage extends ListeningApi.ImageObject {
   credit?: string;
   source?: string;
+  /** Browser cache already looked this item up and found nothing. */
+  cachedMiss?: boolean;
 }
 
 export interface CoverArtIds {
@@ -50,6 +53,10 @@ function store<T>(key: string, value: T): T {
   return value;
 }
 
+function looksLikeHtml(text: string, contentType?: string | null): boolean {
+  return text.trim().startsWith('<') || Boolean(contentType && contentType.toLowerCase().includes('text/html'));
+}
+
 async function getJson<T>(url: string, init?: RequestInit): Promise<T | null> {
   const key = `json:${url}:${init?.body ?? ''}`;
   const hit = cached<T | null>(key);
@@ -63,9 +70,12 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T | null> {
         ...(init?.headers ?? {}),
       },
       cache: 'no-store',
+      signal: init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return null;
-    return store(key, await response.json() as T);
+    const text = await response.text();
+    if (!text.trim() || looksLikeHtml(text, response.headers.get('content-type'))) return null;
+    return store(key, JSON.parse(text) as T);
   } catch {
     return null;
   }
@@ -313,7 +323,7 @@ function applyArtistImage(artist: ListeningApi.ArtistObjectFull, image: ArtworkI
 }
 
 export async function enrichArtistArtwork(artists: ListeningApi.ArtistObjectFull[]): Promise<void> {
-  const needing = artists.filter(artist => isPlaceholderImage(artist.images?.[0]));
+  const needing = artists.filter(artist => isPlaceholderImage(artist.images?.[0]) && !(artist.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
   if (needing.length === 0) return;
 
   const byMbid = await lookupArtistImagesByMbid(needing.map(artist => artist.id));
@@ -323,6 +333,7 @@ export async function enrichArtistArtwork(artists: ListeningApi.ArtistObjectFull
   for (const artist of needing) {
     const image = byMbid.get(artist.id) || byName.get(artist.name);
     if (image) applyArtistImage(artist, image);
+    else if (artist.images?.[0]) (artist.images[0] as ArtworkImage).cachedMiss = true;
   }
 }
 
@@ -363,26 +374,24 @@ async function musicBrainzSearch(query: string): Promise<MbSearchResponse | null
   const key = `json:${url}:`;
   const hit = cached<MbSearchResponse>(key);
   if (hit) return hit;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await throttleMusicBrainz();
-    try {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-        cache: 'no-store',
-      });
-      if (response.status === 503) {
-        await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
-        continue;
-      }
-      if (!response.ok) return null;
-      const body = await response.json() as MbSearchResponse;
-      if (body.error) return null;
-      return store(key, body);
-    } catch {
-      return null;
-    }
+  await throttleMusicBrainz();
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    // A busy MusicBrainz node is a miss for this load. Retrying 503s is what
+    // stretched first paint into a multi-minute hang.
+    if (response.status === 503 || !response.ok) return null;
+    const text = await response.text();
+    if (!text.trim() || looksLikeHtml(text, response.headers.get('content-type'))) return null;
+    const body = JSON.parse(text) as MbSearchResponse;
+    if (body.error) return null;
+    return store(key, body);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function coverExists(url: string): Promise<boolean> {
@@ -395,6 +404,7 @@ async function coverExists(url: string): Promise<boolean> {
       headers: { 'User-Agent': USER_AGENT },
       redirect: 'manual',
       cache: 'no-store',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     const ok = response.status === 200 || response.status === 307 || response.status === 302;
     return store(key, ok);
@@ -439,10 +449,10 @@ export async function lookupTrackCoverByName(artist: string, title: string, rele
   return store(cacheKey, null);
 }
 
-export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObjectFull[], cap = 20): Promise<void> {
+export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObjectFull[], cap = 80): Promise<void> {
   const groups = new Map<string, ListeningApi.TrackObjectFull[]>();
   for (const track of tracks) {
-    if (!isPlaceholderImage(track.album?.images?.[0])) continue;
+    if (!isPlaceholderImage(track.album?.images?.[0]) || (track.album?.images?.[0] as ArtworkImage | undefined)?.cachedMiss) continue;
     const artist = track.artists[0]?.name;
     if (!artist || !track.name) continue;
     const key = `${artist.toLowerCase()}|${track.name.toLowerCase()}`;
@@ -459,31 +469,49 @@ export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObject
     const release = track.album?.name && track.album.name !== track.name ? track.album.name : undefined;
     const image = await lookupTrackCoverByName(artist, track.name, release);
     lookedUp += 1;
-    if (!image) continue;
+    if (!image) {
+      for (const copy of group) {
+        const current = copy.album.images?.[0] as ArtworkImage | undefined;
+        if (current) current.cachedMiss = true;
+      }
+      continue;
+    }
     for (const copy of group) copy.album.images = [image];
   }
 }
 
 export function fillTrackFallback(track: ListeningApi.TrackObjectFull) {
   if (!isPlaceholderImage(track.album?.images?.[0])) return;
+  const missed = Boolean((track.album?.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
   track.album.images = [fallbackImage(`track:${track.id}:${track.name}`)];
+  if (missed) (track.album.images[0] as ArtworkImage).cachedMiss = true;
 }
 
-export async function enrichStatsArtwork(stats: Stats): Promise<Stats> {
-  const artists = [
+function statsArtists(stats: Stats): ListeningApi.ArtistObjectFull[] {
+  return [
     ...stats.topArtists,
     ...stats.artists.map(item => item.artist),
   ];
-  const tracks = [
+}
+
+function statsTracks(stats: Stats): ListeningApi.TrackObjectFull[] {
+  return [
     ...stats.topTracks,
     ...stats.tracks.map(item => item.track),
     ...stats.recentlyPlayed.map(item => item.track),
   ];
+}
 
-  await enrichArtistArtwork(artists);
-  await resolveMissingTrackCovers(tracks);
+function genreHasPhoto(image?: string): boolean {
+  return Boolean(image) && !image!.startsWith('data:image/svg');
+}
 
+/** Fill generated placeholders so the dashboard can render before remote art arrives. */
+export function applyArtworkFallbacks(stats: Stats): Stats {
+  const artists = statsArtists(stats);
+  const tracks = statsTracks(stats);
   const coversByArtist = new Map<string, ArtworkImage>();
+
   for (const track of tracks) {
     fillTrackFallback(track);
     const cover = trackCover(track);
@@ -495,15 +523,11 @@ export async function enrichStatsArtwork(stats: Stats): Promise<Stats> {
 
   for (const artist of artists) {
     if (!isPlaceholderImage(artist.images?.[0])) continue;
+    const missed = Boolean((artist.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
     const cover = coversByArtist.get(artist.id);
     applyArtistImage(artist, cover ?? fallbackImage(`artist:${artist.id}:${artist.name}`));
+    if (missed && artist.images[0]) (artist.images[0] as ArtworkImage).cachedMiss = true;
   }
-
-  const genreNames = [
-    ...stats.topGenres.map(item => item.genre),
-    ...stats.genres.map(item => item.genre),
-  ];
-  const genrePhotos = await lookupGenreImages(genreNames);
 
   const artistImageForGenre = (genre: string): ArtworkImage | undefined => {
     for (const artist of stats.topArtists) {
@@ -519,17 +543,57 @@ export async function enrichStatsArtwork(stats: Stats): Promise<Stats> {
     return undefined;
   };
 
-  const genreImage = (genre: string): ArtworkImage =>
-    genrePhotos.get(genre) || artistImageForGenre(genre) || fallbackImage(`genre:${genre}`);
+  const genreImage = (genre: string, current?: string, credit?: string): { image: string; imageCredit?: string } => {
+    if (genreHasPhoto(current)) return { image: current!, imageCredit: credit };
+    const image = artistImageForGenre(genre) || fallbackImage(`genre:${genre}`);
+    return { image: image.url, imageCredit: image.credit };
+  };
+
+  stats.topGenres = stats.topGenres.map(item => ({ ...item, ...genreImage(item.genre, item.image, item.imageCredit) }));
+  stats.genres = stats.genres.map(item => ({ ...item, ...genreImage(item.genre, item.image, item.imageCredit) }));
+  return stats;
+}
+
+export async function enrichStatsArtwork(
+  stats: Stats,
+  onProgress?: (stats: Stats) => void,
+): Promise<Stats> {
+  const artists = statsArtists(stats);
+  const tracks = statsTracks(stats);
+
+  await enrichArtistArtwork(artists);
+  applyArtworkFallbacks(stats);
+  onProgress?.(stats);
+
+  await resolveMissingTrackCovers(tracks);
+  applyArtworkFallbacks(stats);
+  onProgress?.(stats);
+
+  const artistPhotoUrls = new Set(
+    artists.flatMap(artist => artist.images?.[0]?.url && !isPlaceholderImage(artist.images[0]) ? [artist.images[0].url] : []),
+  );
+  const genreNeedsLookup = (item: { genre: string; image?: string; imageCredit?: string }) => {
+    if ((item as { cachedMiss?: boolean }).cachedMiss) return false;
+    return !genreHasPhoto(item.image) || artistPhotoUrls.has(item.image!);
+  };
+  const genreNames = [
+    ...stats.topGenres.filter(genreNeedsLookup).map(item => item.genre),
+    ...stats.genres.filter(genreNeedsLookup).map(item => item.genre),
+  ];
+  const genrePhotos = await lookupGenreImages(genreNames);
 
   stats.topGenres = stats.topGenres.map(item => {
-    const image = genreImage(item.genre);
-    return { ...item, image: image.url, imageCredit: image.credit };
+    const photo = genrePhotos.get(item.genre);
+    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit };
+    return genreNeedsLookup(item) ? { ...item, cachedMiss: true } : item;
   });
   stats.genres = stats.genres.map(item => {
-    const image = genreImage(item.genre);
-    return { ...item, image: image.url, imageCredit: image.credit };
+    const photo = genrePhotos.get(item.genre);
+    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit };
+    return genreNeedsLookup(item) ? { ...item, cachedMiss: true } : item;
   });
 
+  applyArtworkFallbacks(stats);
+  onProgress?.(stats);
   return stats;
 }

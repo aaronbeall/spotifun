@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { enrichStatsArtwork } from '@/lib/artwork';
+import { applyArtworkFallbacks } from '@/lib/artwork';
 import { calculateTopGenres } from '@/lib/listeningStats';
 import { computeStats, type ListeningDataSource } from '@/lib/statsPipeline';
 import type { Stats } from '@/types';
@@ -242,5 +242,5 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
   stats.topArtists = stats.artists.map(({ artist, playCount }) => ({ ...artist, recentPlays: playCount }));
   stats.topTracks = stats.tracks.map(({ track }) => ({ ...track, recentPlays: 0 }));
   stats.topGenres = calculateTopGenres(stats.artists.map(({ artist }) => artist));
-  return enrichStatsArtwork(stats);
+  return applyArtworkFallbacks(stats);
 }

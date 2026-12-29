@@ -3,6 +3,8 @@ import {
   artistsFromListen,
   coverArtUrl,
   genresFromTags,
+  ListenBrainzError,
+  parseListenBrainzBody,
   playFromListen,
   popularityFromCount,
   statsRangeFor,
@@ -70,6 +72,12 @@ describe('ListenBrainz mapping', () => {
     expect(artistsFromListen(bare)[0]?.name).toBe('Broadcast');
     expect(trackFromListen(bare).id).toContain('Broadcast');
     expect(trackFromListen(bare).album.images[0]?.url).toMatch(/^data:image\/svg/);
+  });
+
+  it('rejects a ListenBrainz HTML challenge instead of parsing it as JSON', () => {
+    expect(() => parseListenBrainzBody('<!DOCTYPE html><html><title>Verifying your browser</title>', 'text/html'))
+      .toThrow(ListenBrainzError);
+    expect(parseListenBrainzBody<{ ok: boolean }>('{"ok":true}', 'application/json')).toEqual({ ok: true });
   });
 
   it('maps a stats recording and prefers genre tags', () => {
