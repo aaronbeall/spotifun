@@ -1,5 +1,5 @@
-/** The tip jar (Ko-fi, Buy Me a Coffee, Stripe link…). Nothing tip-related shows until it's set. */
-export const TIP_URL = process.env.NEXT_PUBLIC_TIP_URL || '';
+/** Buy Me a Coffee page for the tip jar. */
+export const TIP_URL = 'https://buymeacoffee.com/metamodernmonkey';
 
 const VISITS_KEY = 'spotifun.tip.visits';
 const SNOOZE_KEY = 'spotifun.tip.snoozeUntil';
@@ -29,7 +29,7 @@ function write(key: string, value: string, storage: Storage = window.localStorag
 
 /** Counts one dashboard visit per browser session and says whether a gentle nudge is due. */
 export function noteVisitAndCheckNudge(now = Date.now()): boolean {
-  if (!TIP_URL || typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return false;
   let visits = Number(read(VISITS_KEY)) || 0;
   if (!read(SESSION_KEY, window.sessionStorage)) {
     visits += 1;

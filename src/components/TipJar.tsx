@@ -12,9 +12,8 @@ function trackTip(action: 'shown' | 'click' | 'later' | 'already', placement: Pl
   trackEvent('tip', { action, placement });
 }
 
-/** A plain "tip jar" link. Renders nothing until a tip URL is configured. */
+/** A plain "tip jar" link. */
 export function TipLink({ placement, className, children, onClick }: { placement: Placement; className?: string; children?: React.ReactNode; onClick?: () => void }) {
-  if (!TIP_URL) return null;
   return (
     <a
       href={TIP_URL}

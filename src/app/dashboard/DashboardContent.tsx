@@ -569,20 +569,18 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                         Sample playlists
                       </DropdownMenu.Item>
                     )}
-                    {TIP_URL && (
-                      <DropdownMenu.Item asChild>
-                        <a
-                          href={TIP_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => trackEvent('tip', { action: 'click', placement: 'menu' })}
-                          className="flex items-center gap-2 px-3 py-2 text-sm text-amber-200 hover:bg-gray-700 hover:text-amber-100 transition-colors cursor-pointer outline-none"
-                        >
-                          <Coffee className="w-4 h-4" />
-                          Tip jar
-                        </a>
-                      </DropdownMenu.Item>
-                    )}
+                    <DropdownMenu.Item asChild>
+                      <a
+                        href={TIP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent('tip', { action: 'click', placement: 'menu' })}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-amber-200 hover:bg-gray-700 hover:text-amber-100 transition-colors cursor-pointer outline-none"
+                      >
+                        <Coffee className="w-4 h-4" />
+                        Tip jar
+                      </a>
+                    </DropdownMenu.Item>
                     <DropdownMenu.Item
                       onSelect={handleLogout}
                       className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors cursor-pointer outline-none"
