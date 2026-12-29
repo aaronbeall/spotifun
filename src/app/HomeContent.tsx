@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Eye, Headphones, MessageCircle, Repeat, Sparkles, Trophy } from 'lucide-react';
 import { HeroWaves } from '@/components/home/HeroWaves';
 import { VibeGlobe } from '@/components/home/VibeGlobe';
+import { applyHomepageArtwork } from '@/lib/demo/homepageArtwork';
 import type { Stats } from '@/types';
 import { cn } from '@/utils';
 
@@ -28,7 +29,7 @@ function useExampleStats() {
     let cancelled = false;
     fetch(EXAMPLE_STATS_URL)
       .then(response => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-      .then((data: Stats) => { if (!cancelled) setStats(data); })
+      .then((data: Stats) => { if (!cancelled) setStats(applyHomepageArtwork(data)); })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, []);
