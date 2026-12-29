@@ -10,6 +10,7 @@ import { MetricInfo } from '../MetricInfo';
 import { getMetricDescription } from '@/utils/metricDescriptions';
 import { noteApiCall } from '@/lib/records/observe';
 import { defaultPlaylistSelection, lovedTracksAreOffered } from '@/lib/playlistOffer';
+import { artistOutboundUrl, genreOutboundUrl, trackOutboundUrl } from '@/lib/outboundLinks';
 
 const DATA_MODES = [
   { id: 'recent' as const, label: 'Recently Played', icon: Clock },
@@ -449,7 +450,7 @@ export default function MusicProfile({
                 name: artist.artist.name,
                 count: artist.playCount,
                 image: artist.artist.images?.[0]?.url,
-                url: artist.artist.external_urls?.spotify
+                url: artistOutboundUrl(artist.artist)
               }))}
           />
 
@@ -480,7 +481,7 @@ export default function MusicProfile({
                 name: track.track.name,
                 count: track.playCount,
                 image: track.track.album?.images?.[0]?.url,
-                url: track.track.external_urls?.spotify
+                url: trackOutboundUrl(track.track)
               }))}
           />
 
@@ -524,7 +525,7 @@ export default function MusicProfile({
                 name: genre.genre,
                 count: genre.playCount,
                 image: genreImages.get(genre.genre),
-                url: `https://open.spotify.com/search/${encodeURIComponent(genre.genre)}`
+                url: genreOutboundUrl(genre.genre)
               }))}
           />
 
@@ -552,7 +553,7 @@ export default function MusicProfile({
                 name: track.name,
                 count: track.popularity || 0,
                 image: track.album?.images?.[0]?.url,
-                url: track.external_urls?.spotify
+                url: trackOutboundUrl(track)
               }))}
           />
             </div>

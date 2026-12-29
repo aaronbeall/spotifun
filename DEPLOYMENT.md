@@ -67,6 +67,8 @@ METABRAINZ_REDIRECT_URI = https://your-app-name.vercel.app/api/auth/listenbrainz
 APP_URL = https://your-app-name.vercel.app
 ```
 
+Register the MetaBrainz application at https://metabrainz.org/profile/applications and add the same redirect URI there.
+
 #### How to Add Environment Variables:
 
 1. **Go to Project Settings** → **Environment Variables**
@@ -80,25 +82,24 @@ APP_URL = https://your-app-name.vercel.app
 2. **Wait for build** (usually 1-2 minutes)
 3. **Get your live URL** (e.g., `https://spotifun-abc123.vercel.app`)
 
-### Step 7: Update Spotify App Settings
+### Step 7: Update MetaBrainz App Settings
 
 Once you have your Vercel URL:
 
-1. **Go to**: https://developer.spotify.com/dashboard
+1. **Go to**: https://metabrainz.org/profile/applications
 2. **Select your app**
-3. **Click "Edit Settings"**
-4. **Update Redirect URIs** to:
+3. **Add the redirect URI**:
    ```
-   https://your-actual-vercel-url.vercel.app/api/auth/callback/spotify
+   https://your-actual-vercel-url.vercel.app/api/auth/listenbrainz/callback
    ```
-5. **Save changes**
+4. **Save changes**
 
 ### Step 8: Update Environment Variables
 
-Go back to Vercel and update the redirect URI:
+Go back to Vercel and update the public URLs:
 
 1. **Project Settings** → **Environment Variables**
-2. **Edit** `SPOTIFY_REDIRECT_URI` and `NEXTAUTH_URL`
+2. **Edit** `METABRAINZ_REDIRECT_URI` and `APP_URL`
 3. **Update** with your actual Vercel URL
 4. **Save** and **redeploy**
 
@@ -108,27 +109,18 @@ Go back to Vercel and update the redirect URI:
 
 | Variable | Purpose | Example |
 |----------|---------|---------|
-| `SPOTIFY_CLIENT_ID` | Your Spotify app's client ID | `8c0981c557244dc3ba20b9c2b03ddab0` |
-| `SPOTIFY_CLIENT_SECRET` | Your Spotify app's secret | `41383b2c187c40cb93a5d257c41d7739` |
-| `SPOTIFY_REDIRECT_URI` | OAuth callback URL | `https://spotifun.vercel.app/api/auth/callback/spotify` |
-| `NEXTAUTH_URL` | Your app's base URL | `https://spotifun.vercel.app` |
-| `NEXTAUTH_SECRET` | Random secret for sessions | `your_production_secret_here` |
+| `METABRAINZ_CLIENT_ID` | Your MetaBrainz OAuth client ID | `your_metabrainz_client_id_here` |
+| `METABRAINZ_CLIENT_SECRET` | Your MetaBrainz OAuth client secret | `your_metabrainz_client_secret_here` |
+| `METABRAINZ_REDIRECT_URI` | ListenBrainz OAuth callback URL | `https://spotifun.vercel.app/api/auth/listenbrainz/callback` |
+| `APP_URL` | Your app's base URL | `https://spotifun.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | Canonical site URL, once the custom domain is live | `https://spotifun.app` |
 
-### Spotify App Requirements
+### MetaBrainz App Requirements
 
-Your Spotify app must have:
+Your MetaBrainz application must have:
 
 - **App Name**: Any name you choose
-- **Redirect URIs**: Must match your Vercel URL exactly
-- **Scopes**: 
-  - `user-read-private`
-  - `user-read-email`
-  - `user-top-read`
-  - `user-read-recently-played`
-  - `user-read-playback-state`
-  - `user-read-currently-playing`
-  - `playlist-read-private`
-  - `playlist-read-collaborative`
+- **Redirect URIs**: Must match `METABRAINZ_REDIRECT_URI` exactly, including `/api/auth/listenbrainz/callback`
 
 ## 🌐 Production domain: spotifun.app
 
@@ -163,8 +155,8 @@ Once deployed, Vercel provides:
 ### Testing Your Deployment
 
 1. **Visit your Vercel URL**
-2. **Click "Connect with Spotify"**
-3. **Complete OAuth flow**
+2. **Click "Connect ListenBrainz"**
+3. **Complete the MetaBrainz sign-in**
 4. **Verify all features work**:
    - Dashboard loads
    - Stats display correctly
@@ -186,10 +178,10 @@ Once deployed, Vercel provides:
 - **Verify values** are correct
 - **Ensure variables** are set for Production environment
 
-#### Spotify Authentication Errors
-- **Check redirect URI** matches exactly
-- **Verify Spotify app** is not in Development Mode (unless you're the only user)
-- **Confirm scopes** are properly configured
+#### ListenBrainz Authentication Errors
+- **Check redirect URI** matches exactly on both Vercel and the MetaBrainz application
+- **Confirm** `METABRAINZ_CLIENT_ID`, `METABRAINZ_CLIENT_SECRET`, `METABRAINZ_REDIRECT_URI`, and `APP_URL` are set
+- **Redeploy** after changing environment variables
 
 #### Runtime Errors
 - **Check browser console** for client-side errors
@@ -200,7 +192,7 @@ Once deployed, Vercel provides:
 
 1. **Check Vercel deployment logs**
 2. **Verify environment variables** are set
-3. **Test Spotify OAuth** with a simple curl request
+3. **Open `/connect`** and confirm it starts the MetaBrainz sign-in
 4. **Check browser network tab** for failed requests
 5. **Review serverless function logs**
 
@@ -246,7 +238,8 @@ After successful deployment:
 
 - [Vercel Documentation](https://vercel.com/docs)
 - [Next.js Deployment](https://nextjs.org/docs/deployment)
-- [Spotify Web API](https://developer.spotify.com/documentation/web-api/)
+- [ListenBrainz API](https://listenbrainz.readthedocs.io/)
+- [MetaBrainz OAuth](https://metabrainz.org/profile/applications)
 - [Vercel Environment Variables](https://vercel.com/docs/concepts/projects/environment-variables)
 
 ---

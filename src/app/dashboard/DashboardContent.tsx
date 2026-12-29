@@ -31,6 +31,7 @@ import { TipNudge } from '@/components/TipJar';
 import { TIP_URL } from '@/lib/tips';
 import { UnlockBoard, UnlockMeter } from '@/components/features/UnlockBoard';
 import { trackEvent, trackListExpand, trackProfileResult, trackSpotifyOpen, trackUnlock, trackViewChange, type ProfileContext } from '@/lib/analytics';
+import { artistOutboundUrl, genreOutboundUrl, outboundSiteName, trackOutboundUrl } from '@/lib/outboundLinks';
 import { findBestMatchingVibe } from '@/utils/musicVibesAnalyzer';
 import { getUserPersona } from '@/utils/musicPersonas';
 import { noteApiCall, observeLogin, observeStatsResult, resetObservation, setActiveUser, type JournalNews } from '@/lib/records/observe';
@@ -704,14 +705,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
             {lists.topArtists.slice(0, showAllArtists ? lists.topArtists.length : ARTISTS_TO_SHOW).map((artist, index) => {
               const recentPlays = artist.recentPlays;
               const imageUrl = artist.images?.[0]?.url;
+              const artistUrl = artistOutboundUrl(artist);
 
               return (
                 <a
                   key={artist.id}
-                  href={artist.external_urls?.spotify}
+                  href={artistUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Open ${artist.name} on Spotify`}
+                  aria-label={`Open ${artist.name} on ${outboundSiteName(artistUrl)}`}
                   onClick={() => trackSpotifyOpen('artist')}
                   className="group relative block h-36 sm:h-48 rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
                 >
@@ -784,14 +786,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               const lastPlayed = track.lastPlayed ? new Date(track.lastPlayed) : null;
               const daysAgo = lastPlayed ? Math.floor((Date.now() - lastPlayed.getTime()) / (1000 * 60 * 60 * 24)) : null;
               const albumImage = track.album?.images?.[0]?.url;
+              const trackUrl = trackOutboundUrl(track);
 
               return (
                 <a
                   key={track.id}
-                  href={track.external_urls?.spotify}
+                  href={trackUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Open ${track.name} on Spotify`}
+                  aria-label={`Open ${track.name} on ${outboundSiteName(trackUrl)}`}
                   onClick={() => trackSpotifyOpen('track')}
                   className="group relative block h-24 sm:h-32 rounded-xl overflow-hidden bg-gray-700/50 hover:bg-gray-700 transition-all duration-300"
                 >
@@ -881,10 +884,10 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               return (
                 <a
                   key={genre}
-                  href={`https://open.spotify.com/search/${encodeURIComponent(genre)}`}
+                  href={genreOutboundUrl(genre)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Open ${genre} on Spotify`}
+                  aria-label={`Open ${genre} on MusicBrainz`}
                   onClick={() => trackSpotifyOpen('genre')}
                   className="relative bg-gray-800/40 hover:bg-gray-800/80 border border-gray-700/50 rounded-lg p-3 sm:p-4 transition-colors group block"
                 >
