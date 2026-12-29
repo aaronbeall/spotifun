@@ -59,7 +59,7 @@ describe('ListenBrainz mapping', () => {
       name: 'Röyksopp',
     });
     expect(play.track.album.images[0]?.url).toContain('coverartarchive.org');
-    expect(play.track.external_urls.spotify).toContain('open.spotify.com');
+    expect(play.track.external_urls.spotify).toBe('https://listenbrainz.org/recording/30d08f4c-d825-4ae1-b79c-44242cddd7c0/');
   });
 
   it('falls back to the submitted artist name when mapping is missing', () => {

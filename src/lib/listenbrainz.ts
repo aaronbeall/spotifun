@@ -6,6 +6,7 @@
  */
 
 import { isJunkTag } from '@/utils/lastfm';
+import { artistOutboundUrl, recordingOutboundUrl } from '@/lib/outboundLinks';
 import type { TimeRange } from '@/types';
 import { LIKED_SONGS_ID, PLAYLIST_ANALYSIS_CAP } from '@/types';
 import type { PlaylistCollection } from '@/lib/spotify';
@@ -170,10 +171,6 @@ interface TagRow {
   genre_mbid?: string;
 }
 
-function spotifyUrl(mapping?: LbMapping): string | undefined {
-  return mapping?.url_rels?.find(rel => rel.url?.includes('open.spotify.com'))?.url;
-}
-
 function artistId(name: string, mbid?: string): string {
   return mbid || `artist:${name.trim().toLowerCase()}`;
 }
@@ -206,20 +203,22 @@ export function trackFromListen(listen: LbListen, popularity = 0): SpotifyApi.Tr
   const image = coverArtUrl(mapping?.caa_release_mbid, mapping?.caa_id);
   const name = mapping?.recording_name || meta.track_name || 'Unknown track';
   const albumName = meta.release_name || 'Unknown album';
-  const external = spotifyUrl(mapping);
+  const artists = artistsFromListen(listen);
   return {
     id: trackId(listen),
     name,
     duration_ms: meta.additional_info?.duration_ms || 0,
     popularity,
-    artists: artistsFromListen(listen),
+    artists,
     album: {
       id: mapping?.release_mbid || mapping?.release_group_mbid || albumName,
       name: albumName,
       images: image ? [{ url: image, height: 250, width: 250 }] : [],
       release_date: '',
     },
-    external_urls: external ? { spotify: external } : {},
+    external_urls: {
+      spotify: recordingOutboundUrl(mapping?.recording_mbid, name, artists[0]?.name),
+    },
   } as SpotifyApi.TrackObjectFull;
 }
 
@@ -253,19 +252,22 @@ export function trackFromStat(recording: LbStatRecording): SpotifyApi.TrackObjec
       images: image ? [{ url: image, height: 250, width: 250 }] : [],
       release_date: '',
     },
-    external_urls: {},
+    external_urls: {
+      spotify: recordingOutboundUrl(recording.recording_mbid, recording.track_name || 'Unknown track', recording.artist_name),
+    },
   } as SpotifyApi.TrackObjectFull;
 }
 
 export function artistFromStat(artist: LbStatArtist): SpotifyApi.ArtistObjectFull {
   const name = artist.artist_name || 'Unknown artist';
+  const id = artistId(name, artist.artist_mbid);
   return {
-    id: artistId(name, artist.artist_mbid),
+    id,
     name,
     genres: [],
     images: [],
     popularity: 0,
-    external_urls: {},
+    external_urls: { spotify: artistOutboundUrl({ id, name }) },
   } as unknown as SpotifyApi.ArtistObjectFull;
 }
 
@@ -471,7 +473,7 @@ export async function getNowPlaying(username: string) {
       name: track.name,
       artist: track.artists.map(artist => artist.name).join(', '),
       image: track.album.images[0]?.url,
-      url: track.external_urls.spotify || (PLAYLIST_ID_PATTERN.test(track.id) ? `https://listenbrainz.org/player/` : undefined),
+      url: track.external_urls.spotify || (PLAYLIST_ID_PATTERN.test(track.id) ? `https://listenbrainz.org/recording/${track.id}/` : undefined),
     },
   };
 }
@@ -561,7 +563,9 @@ function trackFromJspf(track: JspfTrack): SpotifyApi.TrackObjectFull {
       images: image ? [{ url: image, height: 250, width: 250 }] : [],
       release_date: '',
     },
-    external_urls: {},
+    external_urls: {
+      spotify: recordingOutboundUrl(recordingIdFromIdentifier(track.identifier), track.title || 'Unknown track', artists[0]?.name),
+    },
   } as SpotifyApi.TrackObjectFull;
 }
 
@@ -664,7 +668,7 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
           genres: genresFromTags(meta?.tags),
           images: [],
           popularity: popularity.get(id) ?? 0,
-          external_urls: PLAYLIST_ID_PATTERN.test(id) ? { spotify: `https://musicbrainz.org/artist/${id}` } : {},
+          external_urls: { spotify: artistOutboundUrl({ id, name: meta?.name || id.replace(/^artist:/, '') }) },
         } as unknown as SpotifyApi.ArtistObjectFull;
       }
       return artists;
