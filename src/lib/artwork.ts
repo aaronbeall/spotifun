@@ -394,30 +394,44 @@ async function musicBrainzSearch(query: string): Promise<MbSearchResponse | null
   }
 }
 
-async function coverExists(url: string): Promise<boolean> {
+type CoverCheck = 'yes' | 'no' | 'unavailable';
+
+export type TrackCoverLookup =
+  | { kind: 'found'; image: ArtworkImage }
+  | { kind: 'missing' }
+  | { kind: 'unavailable' };
+
+async function coverExists(url: string): Promise<CoverCheck> {
   const key = `caa:${url}`;
-  const hit = cached<boolean>(key);
-  if (hit !== undefined) return hit;
+  const hit = cached<CoverCheck>(key);
+  if (hit === 'yes' || hit === 'no') return hit;
   try {
+    // Cover Art Archive answers with a redirect to the image host. A browser
+    // hides that redirect when fetch uses redirect: 'manual' (status 0), so
+    // follow it and accept the final image response.
     const response = await fetch(url, {
       method: 'HEAD',
       headers: { 'User-Agent': USER_AGENT },
-      redirect: 'manual',
+      redirect: 'follow',
       cache: 'no-store',
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    const ok = response.status === 200 || response.status === 307 || response.status === 302;
-    return store(key, ok);
+    if (response.status === 404) return store(key, 'no');
+    if (!response.ok) return 'unavailable';
+    const type = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (type && !type.startsWith('image/') && !type.includes('octet-stream')) return store(key, 'no');
+    return store(key, 'yes');
   } catch {
-    return false;
+    return 'unavailable';
   }
 }
 
 /** Find a Cover Art Archive image by artist and track name when ListenBrainz has no release id. */
-export async function lookupTrackCoverByName(artist: string, title: string, release?: string): Promise<ArtworkImage | null> {
+export async function lookupTrackCoverByName(artist: string, title: string, release?: string): Promise<TrackCoverLookup> {
   const cacheKey = `track-name:${artist.toLowerCase()}|${title.toLowerCase()}|${(release || '').toLowerCase()}`;
   const hit = cached<ArtworkImage | null>(cacheKey);
-  if (hit !== undefined) return hit;
+  if (hit) return { kind: 'found', image: hit };
+  if (hit === null) return { kind: 'missing' };
 
   const clauses = [
     `recording:"${luceneEscape(title)}"` ,
@@ -425,14 +439,18 @@ export async function lookupTrackCoverByName(artist: string, title: string, rele
   ];
   if (release && release !== 'Unknown album') clauses.push(`release:"${luceneEscape(release)}"`);
   let body = await musicBrainzSearch(clauses.join(' AND '));
-  if (!body?.recordings?.length && release) {
+  // A failed MusicBrainz request is not an empty result. Do not spend the
+  // fallback search on it, and do not remember it as a miss.
+  if (!body) return { kind: 'unavailable' };
+  if (!body.recordings?.length && release) {
     body = await musicBrainzSearch(`recording:"${luceneEscape(title)}" AND artist:"${luceneEscape(artist)}"`);
+    if (!body) return { kind: 'unavailable' };
   }
-  if (!body) return null;
 
   const recordings = (body.recordings ?? []).filter(item => (item.score ?? 0) >= 80);
   const releases = recordings.flatMap(item => item.releases ?? []);
   const seen = new Set<string>();
+  let sawUnavailable = false;
   for (const item of releases) {
     const candidates = [
       item['release-group']?.id ? coverArtUrl({ releaseGroupMbid: item['release-group']?.id }) : undefined,
@@ -441,12 +459,18 @@ export async function lookupTrackCoverByName(artist: string, title: string, rele
     for (const url of candidates) {
       if (seen.has(url)) continue;
       seen.add(url);
-      if (await coverExists(url)) {
-        return store(cacheKey, artworkImage(url, COVER_ART_CREDIT, 'Cover Art Archive'));
+      const exists = await coverExists(url);
+      if (exists === 'yes') {
+        const image = artworkImage(url, COVER_ART_CREDIT, 'Cover Art Archive');
+        store(cacheKey, image);
+        return { kind: 'found', image };
       }
+      if (exists === 'unavailable') sawUnavailable = true;
     }
   }
-  return store(cacheKey, null);
+  if (sawUnavailable) return { kind: 'unavailable' };
+  store(cacheKey, null);
+  return { kind: 'missing' };
 }
 
 export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObjectFull[], cap = 80): Promise<void> {
@@ -467,16 +491,17 @@ export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObject
     const track = group[0]!;
     const artist = track.artists[0]!.name;
     const release = track.album?.name && track.album.name !== track.name ? track.album.name : undefined;
-    const image = await lookupTrackCoverByName(artist, track.name, release);
+    const lookup = await lookupTrackCoverByName(artist, track.name, release);
     lookedUp += 1;
-    if (!image) {
+    if (lookup.kind === 'unavailable') continue;
+    if (lookup.kind === 'missing') {
       for (const copy of group) {
         const current = copy.album.images?.[0] as ArtworkImage | undefined;
         if (current) current.cachedMiss = true;
       }
       continue;
     }
-    for (const copy of group) copy.album.images = [image];
+    for (const copy of group) copy.album.images = [lookup.image];
   }
 }
 
