@@ -209,9 +209,12 @@ export default function MusicProfile({
 
   const popularity = analyzePopularity(stats.tracks.map(track => track.track));
 
-  // Representative image per genre, pulled from a top artist tagged with that genre
+  // Genre photos from Wikidata when present, otherwise a top artist tagged with that genre
   const genreImages = useMemo(() => {
     const map = new Map<string, string>();
+    stats.genres.forEach(genre => {
+      if (genre.image) map.set(genre.genre, genre.image);
+    });
     stats.artists.forEach(({ artist }) => {
       const imageUrl = artist.images?.[0]?.url;
       if (!imageUrl) return;
@@ -220,7 +223,7 @@ export default function MusicProfile({
       });
     });
     return map;
-  }, [stats.artists]);
+  }, [stats.artists, stats.genres]);
 
   return (
     <div className="space-y-6">

@@ -2,6 +2,7 @@ import { Star, Music } from 'lucide-react';
 import { useState, useMemo, HTMLProps } from "react";
 import { motion } from "framer-motion";
 import { PlayOverlay } from "@/components/PlayOverlay";
+import { ArtworkImg } from "@/components/ArtworkImg";
 import { MetricInfo } from '../MetricInfo';
 import { getMetricDescription } from '@/utils/metricDescriptions';
 
@@ -169,11 +170,11 @@ export const StatCard = ({
                     title={showCounts ? `${item.name} • ${countText(item.count)}` : item.name}
                   >
                     {item.image ? (
-                      <img
+                      <ArtworkImg
                         src={item.image}
                         alt={item.name}
+                        seed={item.name}
                         className="w-full h-full object-cover"
-                        loading="lazy"
                       />
                     ) : (
                       <div
@@ -270,7 +271,7 @@ export const StatCard = ({
                   >
                     <div className="relative w-5 h-5 rounded-full overflow-hidden shrink-0 bg-black/20">
                       {item.image ? (
-                        <img src={item.image} alt="" className="w-full h-full object-cover" loading="lazy" />
+                        <ArtworkImg src={item.image} alt="" seed={item.name} className="w-full h-full object-cover" />
                       ) : (
                         <Music className="w-3 h-3 m-auto text-white/50" />
                       )}

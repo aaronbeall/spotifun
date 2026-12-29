@@ -15,6 +15,10 @@ declare namespace ListeningApi {
     height?: number;
     url: string;
     width?: number;
+    /** Photographer, archive, or other credit line for free artwork. */
+    credit?: string;
+    /** Where the image came from, such as Cover Art Archive or Wikimedia Commons. */
+    source?: string;
   }
 
   interface FollowersObject {

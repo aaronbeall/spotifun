@@ -23,6 +23,8 @@ export interface GenreStats {
   uniqueTracks: number;
   uniqueArtists: number;
   totalDuration: number;
+  image?: string;
+  imageCredit?: string;
 }
 
 export interface MusicProfileStats {
@@ -207,9 +209,11 @@ export interface GenreTagDebugInfo {
   usedInScoring: boolean;
 }
 
-interface TopGenre {
+export interface TopGenre {
   genre: string;
   count: number;
+  image?: string;
+  imageCredit?: string;
 }
 
 export interface ArtistGenreDebugInfo {

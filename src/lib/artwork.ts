@@ -1,0 +1,535 @@
+/**
+ * Free artwork for live Spotifun data.
+ *
+ * Tracks use the Cover Art Archive. Artists and genres use Wikidata photos
+ * hosted on Wikimedia Commons. Missing or failed lookups fall back to
+ * generated placeholder art.
+ */
+
+import { FALLBACK_CREDIT, fallbackArt } from '@/lib/fallbackArt';
+import type { Stats } from '@/types';
+
+const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MBID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const COVER_ART_CREDIT = 'Cover Art Archive';
+export const COMMONS_SOURCE = 'Wikimedia Commons';
+
+interface CacheEntry<T> {
+  expires: number;
+  value: T;
+}
+
+const cache = new Map<string, CacheEntry<unknown>>();
+
+export interface ArtworkImage extends ListeningApi.ImageObject {
+  credit?: string;
+  source?: string;
+}
+
+export interface CoverArtIds {
+  caaReleaseMbid?: string | null;
+  caaId?: number | null;
+  releaseMbid?: string | null;
+  releaseGroupMbid?: string | null;
+}
+
+function cached<T>(key: string): T | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  if (hit.expires < Date.now()) {
+    cache.delete(key);
+    return undefined;
+  }
+  return hit.value as T;
+}
+
+function store<T>(key: string, value: T): T {
+  cache.set(key, { expires: Date.now() + CACHE_TTL_MS, value });
+  return value;
+}
+
+async function getJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+  const key = `json:${url}:${init?.body ?? ''}`;
+  const hit = cached<T | null>(key);
+  if (hit !== undefined) return hit;
+  try {
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': USER_AGENT,
+        ...(init?.headers ?? {}),
+      },
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    return store(key, await response.json() as T);
+  } catch {
+    return null;
+  }
+}
+
+export function artworkImage(url: string, credit: string, source: string): ArtworkImage {
+  return { url, width: 300, height: 300, credit, source };
+}
+
+export function fallbackImage(seed: string): ArtworkImage {
+  return artworkImage(fallbackArt(seed), FALLBACK_CREDIT, 'Spotifun');
+}
+
+export function isPlaceholderImage(image?: ListeningApi.ImageObject | null): boolean {
+  if (!image?.url) return true;
+  const extra = image as ArtworkImage;
+  return extra.source === 'Spotifun' || image.url.startsWith('data:image/svg');
+}
+
+/** Cover Art Archive URL from the ids ListenBrainz or MusicBrainz already know. */
+export function coverArtUrl(ids: CoverArtIds): string | undefined {
+  if (ids.caaReleaseMbid && ids.caaId) {
+    return `https://coverartarchive.org/release/${ids.caaReleaseMbid}/${ids.caaId}-250.jpg`;
+  }
+  if (ids.caaReleaseMbid) {
+    return `https://coverartarchive.org/release/${ids.caaReleaseMbid}/front-250`;
+  }
+  if (ids.releaseMbid) {
+    return `https://coverartarchive.org/release/${ids.releaseMbid}/front-250`;
+  }
+  if (ids.releaseGroupMbid) {
+    return `https://coverartarchive.org/release-group/${ids.releaseGroupMbid}/front-250`;
+  }
+  return undefined;
+}
+
+export function coverArtImages(ids: CoverArtIds, seed: string): ArtworkImage[] {
+  const url = coverArtUrl(ids);
+  if (url) return [artworkImage(url, COVER_ART_CREDIT, 'Cover Art Archive')];
+  return [fallbackImage(seed)];
+}
+
+function commonsFileName(imageUrl: string): string | undefined {
+  const marker = 'Special:FilePath/';
+  const index = imageUrl.indexOf(marker);
+  if (index === -1) return undefined;
+  return decodeURIComponent(imageUrl.slice(index + marker.length).split('?')[0] ?? '');
+}
+
+function commonsThumbUrl(fileName: string): string {
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=400`;
+}
+
+function stripHtml(value: string): string {
+  return value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function sparqlString(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+interface SparqlResponse {
+  results?: { bindings?: Array<Record<string, { value?: string }>> };
+}
+
+async function sparql(query: string): Promise<Array<Record<string, { value?: string }>> | null> {
+  const url = `https://query.wikidata.org/sparql?query=${encodeURIComponent(query)}`;
+  const body = await getJson<SparqlResponse>(url, {
+    headers: { Accept: 'application/sparql-results+json' },
+  });
+  if (!body) return null;
+  return body.results?.bindings ?? [];
+}
+
+interface CommonsPage {
+  title?: string;
+  imageinfo?: Array<{
+    thumburl?: string;
+    url?: string;
+    extmetadata?: Record<string, { value?: string }>;
+  }>;
+}
+
+async function commonsCredits(fileNames: string[]): Promise<Map<string, ArtworkImage>> {
+  const unique = [...new Set(fileNames.filter(Boolean))];
+  const result = new Map<string, ArtworkImage>();
+  for (let i = 0; i < unique.length; i += 40) {
+    const batch = unique.slice(i, i + 40);
+    const titles = batch.map(name => `File:${name}`).join('|');
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=400&titles=${encodeURIComponent(titles)}`;
+    const body = await getJson<{ query?: { pages?: Record<string, CommonsPage> } }>(url);
+    for (const page of Object.values(body?.query?.pages ?? {})) {
+      const info = page.imageinfo?.[0];
+      const title = page.title?.replace(/^File:/, '');
+      if (!title || !info) continue;
+      const artist = stripHtml(info.extmetadata?.Artist?.value || '') || 'Wikimedia Commons';
+      const license = info.extmetadata?.LicenseShortName?.value || 'see Commons';
+      const thumb = (info.thumburl || info.url || commonsThumbUrl(title)).replace(/\?utm_[^#]+/, '');
+      result.set(title, artworkImage(thumb, `${artist} / Wikimedia Commons (${license})`, COMMONS_SOURCE));
+    }
+  }
+  for (const name of unique) {
+    if (!result.has(name)) {
+      result.set(name, artworkImage(commonsThumbUrl(name), 'Wikimedia Commons', COMMONS_SOURCE));
+    }
+  }
+  return result;
+}
+
+async function imagesFromCommonsUrls(entries: Array<{ key: string; imageUrl: string }>): Promise<Map<string, ArtworkImage>> {
+  const files = entries.flatMap(entry => {
+    const name = commonsFileName(entry.imageUrl);
+    return name ? [{ key: entry.key, name }] : [];
+  });
+  const credits = await commonsCredits(files.map(file => file.name));
+  const result = new Map<string, ArtworkImage>();
+  for (const file of files) {
+    const image = credits.get(file.name);
+    if (image) result.set(file.key, image);
+  }
+  return result;
+}
+
+export async function lookupArtistImagesByMbid(mbids: string[]): Promise<Map<string, ArtworkImage>> {
+  const unique = [...new Set(mbids.filter(id => MBID_PATTERN.test(id)))];
+  const result = new Map<string, ArtworkImage>();
+  const missing: string[] = [];
+  for (const id of unique) {
+    const hit = cached<ArtworkImage | null>(`artist-mbid:${id}`);
+    if (hit) result.set(id, hit);
+    else if (hit === null) continue;
+    else missing.push(id);
+  }
+  for (let i = 0; i < missing.length; i += 40) {
+    const batch = missing.slice(i, i + 40);
+    const values = batch.map(id => sparqlString(id)).join(' ');
+    const rows = await sparql(`
+      SELECT ?mbid ?image WHERE {
+        VALUES ?mbid { ${values} }
+        ?item wdt:P434 ?mbid .
+        OPTIONAL { ?item wdt:P18 ?image }
+      }
+    `);
+    if (!rows) continue;
+    const found = await imagesFromCommonsUrls(rows.flatMap(row => {
+      const mbid = row.mbid?.value;
+      const image = row.image?.value;
+      return mbid && image ? [{ key: mbid, imageUrl: image }] : [];
+    }));
+    for (const id of batch) {
+      const image = found.get(id) ?? null;
+      store(`artist-mbid:${id}`, image);
+      if (image) result.set(id, image);
+    }
+  }
+  return result;
+}
+
+export async function lookupArtistImagesByName(names: string[]): Promise<Map<string, ArtworkImage>> {
+  const unique = [...new Set(names.map(name => name.trim()).filter(Boolean))];
+  const result = new Map<string, ArtworkImage>();
+  const missing: string[] = [];
+  for (const name of unique) {
+    const hit = cached<ArtworkImage | null>(`artist-name:${name.toLowerCase()}`);
+    if (hit) result.set(name, hit);
+    else if (hit === null) continue;
+    else missing.push(name);
+  }
+  for (let i = 0; i < missing.length; i += 20) {
+    const batch = missing.slice(i, i + 20);
+    const values = batch.map(name => `${sparqlString(name)}@en`).join(' ');
+    const rows = await sparql(`
+      SELECT ?name ?image WHERE {
+        VALUES ?name { ${values} }
+        ?item rdfs:label ?name .
+        ?item wdt:P434 ?mbid .
+        OPTIONAL { ?item wdt:P18 ?image }
+      }
+    `);
+    if (!rows) continue;
+    const found = await imagesFromCommonsUrls(rows.flatMap(row => {
+      const name = row.name?.value;
+      const image = row.image?.value;
+      return name && image ? [{ key: name, imageUrl: image }] : [];
+    }));
+    for (const name of batch) {
+      const image = found.get(name) ?? null;
+      store(`artist-name:${name.toLowerCase()}`, image);
+      if (image) result.set(name, image);
+    }
+  }
+  return result;
+}
+
+function genreSearchLabels(genre: string): string[] {
+  const trimmed = genre.trim().toLowerCase();
+  if (!trimmed) return [];
+  return trimmed.endsWith(' music') ? [trimmed] : [trimmed, `${trimmed} music`];
+}
+
+export async function lookupGenreImages(genres: string[]): Promise<Map<string, ArtworkImage>> {
+  const unique = [...new Set(genres.map(genre => genre.trim().toLowerCase()).filter(Boolean))];
+  const result = new Map<string, ArtworkImage>();
+  const missing: string[] = [];
+  for (const genre of unique) {
+    const hit = cached<ArtworkImage | null>(`genre:${genre}`);
+    if (hit) result.set(genre, hit);
+    else if (hit === null) continue;
+    else missing.push(genre);
+  }
+  for (let i = 0; i < missing.length; i += 20) {
+    const batch = missing.slice(i, i + 20);
+    const labels = [...new Set(batch.flatMap(genreSearchLabels))];
+    const values = labels.map(label => `${sparqlString(label)}@en`).join(' ');
+    const rows = await sparql(`
+      SELECT ?label ?image WHERE {
+        VALUES ?label { ${values} }
+        ?item rdfs:label ?label .
+        ?item wdt:P31/wdt:P279* wd:Q188451 .
+        OPTIONAL { ?item wdt:P18 ?image }
+      }
+    `);
+    if (!rows) continue;
+    const byLabel = await imagesFromCommonsUrls(rows.flatMap(row => {
+      const label = row.label?.value?.toLowerCase();
+      const image = row.image?.value;
+      return label && image ? [{ key: label, imageUrl: image }] : [];
+    }));
+    for (const genre of batch) {
+      const image = genreSearchLabels(genre).map(label => byLabel.get(label)).find(Boolean) ?? null;
+      store(`genre:${genre}`, image);
+      if (image) result.set(genre, image);
+    }
+  }
+  return result;
+}
+
+function firstRealImage(images?: ListeningApi.ImageObject[]): ArtworkImage | undefined {
+  const image = images?.[0] as ArtworkImage | undefined;
+  return image && !isPlaceholderImage(image) ? image : undefined;
+}
+
+function applyArtistImage(artist: ListeningApi.ArtistObjectFull, image: ArtworkImage) {
+  artist.images = [image];
+}
+
+export async function enrichArtistArtwork(artists: ListeningApi.ArtistObjectFull[]): Promise<void> {
+  const needing = artists.filter(artist => isPlaceholderImage(artist.images?.[0]));
+  if (needing.length === 0) return;
+
+  const byMbid = await lookupArtistImagesByMbid(needing.map(artist => artist.id));
+  const unnamed = needing.filter(artist => !byMbid.has(artist.id));
+  const byName = await lookupArtistImagesByName(unnamed.map(artist => artist.name));
+
+  for (const artist of needing) {
+    const image = byMbid.get(artist.id) || byName.get(artist.name);
+    if (image) applyArtistImage(artist, image);
+  }
+}
+
+function trackCover(track: ListeningApi.TrackObjectFull): ArtworkImage | undefined {
+  return firstRealImage(track.album?.images);
+}
+
+const MB_INTERVAL_MS = 1100;
+let nextMbSlot = 0;
+
+async function throttleMusicBrainz() {
+  const wait = Math.max(0, nextMbSlot - Date.now());
+  if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+  nextMbSlot = Date.now() + MB_INTERVAL_MS;
+}
+
+function luceneEscape(value: string): string {
+  return value.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+}
+
+interface MbRelease {
+  id?: string;
+  title?: string;
+  'release-group'?: { id?: string };
+}
+
+interface MbSearchResponse {
+  recordings?: Array<{
+    score?: number;
+    title?: string;
+    releases?: MbRelease[];
+  }>;
+  error?: string;
+}
+
+async function musicBrainzSearch(query: string): Promise<MbSearchResponse | null> {
+  const url = `https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(query)}&fmt=json&limit=5`;
+  const key = `json:${url}:`;
+  const hit = cached<MbSearchResponse>(key);
+  if (hit) return hit;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await throttleMusicBrainz();
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+        cache: 'no-store',
+      });
+      if (response.status === 503) {
+        await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+        continue;
+      }
+      if (!response.ok) return null;
+      const body = await response.json() as MbSearchResponse;
+      if (body.error) return null;
+      return store(key, body);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function coverExists(url: string): Promise<boolean> {
+  const key = `caa:${url}`;
+  const hit = cached<boolean>(key);
+  if (hit !== undefined) return hit;
+  try {
+    const response = await fetch(url, {
+      method: 'HEAD',
+      headers: { 'User-Agent': USER_AGENT },
+      redirect: 'manual',
+      cache: 'no-store',
+    });
+    const ok = response.status === 200 || response.status === 307 || response.status === 302;
+    return store(key, ok);
+  } catch {
+    return false;
+  }
+}
+
+/** Find a Cover Art Archive image by artist and track name when ListenBrainz has no release id. */
+export async function lookupTrackCoverByName(artist: string, title: string, release?: string): Promise<ArtworkImage | null> {
+  const cacheKey = `track-name:${artist.toLowerCase()}|${title.toLowerCase()}|${(release || '').toLowerCase()}`;
+  const hit = cached<ArtworkImage | null>(cacheKey);
+  if (hit !== undefined) return hit;
+
+  const clauses = [
+    `recording:"${luceneEscape(title)}"` ,
+    `artist:"${luceneEscape(artist)}"`,
+  ];
+  if (release && release !== 'Unknown album') clauses.push(`release:"${luceneEscape(release)}"`);
+  let body = await musicBrainzSearch(clauses.join(' AND '));
+  if (!body?.recordings?.length && release) {
+    body = await musicBrainzSearch(`recording:"${luceneEscape(title)}" AND artist:"${luceneEscape(artist)}"`);
+  }
+  if (!body) return null;
+
+  const recordings = (body.recordings ?? []).filter(item => (item.score ?? 0) >= 80);
+  const releases = recordings.flatMap(item => item.releases ?? []);
+  const seen = new Set<string>();
+  for (const item of releases) {
+    const candidates = [
+      item['release-group']?.id ? coverArtUrl({ releaseGroupMbid: item['release-group']?.id }) : undefined,
+      item.id ? coverArtUrl({ releaseMbid: item.id }) : undefined,
+    ].filter((url): url is string => Boolean(url));
+    for (const url of candidates) {
+      if (seen.has(url)) continue;
+      seen.add(url);
+      if (await coverExists(url)) {
+        return store(cacheKey, artworkImage(url, COVER_ART_CREDIT, 'Cover Art Archive'));
+      }
+    }
+  }
+  return store(cacheKey, null);
+}
+
+export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObjectFull[], cap = 20): Promise<void> {
+  const groups = new Map<string, ListeningApi.TrackObjectFull[]>();
+  for (const track of tracks) {
+    if (!isPlaceholderImage(track.album?.images?.[0])) continue;
+    const artist = track.artists[0]?.name;
+    if (!artist || !track.name) continue;
+    const key = `${artist.toLowerCase()}|${track.name.toLowerCase()}`;
+    const group = groups.get(key) ?? [];
+    group.push(track);
+    groups.set(key, group);
+  }
+
+  let lookedUp = 0;
+  for (const group of groups.values()) {
+    if (lookedUp >= cap) break;
+    const track = group[0]!;
+    const artist = track.artists[0]!.name;
+    const release = track.album?.name && track.album.name !== track.name ? track.album.name : undefined;
+    const image = await lookupTrackCoverByName(artist, track.name, release);
+    lookedUp += 1;
+    if (!image) continue;
+    for (const copy of group) copy.album.images = [image];
+  }
+}
+
+export function fillTrackFallback(track: ListeningApi.TrackObjectFull) {
+  if (!isPlaceholderImage(track.album?.images?.[0])) return;
+  track.album.images = [fallbackImage(`track:${track.id}:${track.name}`)];
+}
+
+export async function enrichStatsArtwork(stats: Stats): Promise<Stats> {
+  const artists = [
+    ...stats.topArtists,
+    ...stats.artists.map(item => item.artist),
+  ];
+  const tracks = [
+    ...stats.topTracks,
+    ...stats.tracks.map(item => item.track),
+    ...stats.recentlyPlayed.map(item => item.track),
+  ];
+
+  await enrichArtistArtwork(artists);
+  await resolveMissingTrackCovers(tracks);
+
+  const coversByArtist = new Map<string, ArtworkImage>();
+  for (const track of tracks) {
+    fillTrackFallback(track);
+    const cover = trackCover(track);
+    if (!cover) continue;
+    for (const artist of track.artists) {
+      if (!coversByArtist.has(artist.id)) coversByArtist.set(artist.id, cover);
+    }
+  }
+
+  for (const artist of artists) {
+    if (!isPlaceholderImage(artist.images?.[0])) continue;
+    const cover = coversByArtist.get(artist.id);
+    applyArtistImage(artist, cover ?? fallbackImage(`artist:${artist.id}:${artist.name}`));
+  }
+
+  const genreNames = [
+    ...stats.topGenres.map(item => item.genre),
+    ...stats.genres.map(item => item.genre),
+  ];
+  const genrePhotos = await lookupGenreImages(genreNames);
+
+  const artistImageForGenre = (genre: string): ArtworkImage | undefined => {
+    for (const artist of stats.topArtists) {
+      if (artist.genres?.includes(genre) && !isPlaceholderImage(artist.images?.[0])) {
+        return artist.images[0] as ArtworkImage;
+      }
+    }
+    for (const item of stats.artists) {
+      if (item.artist.genres?.includes(genre) && !isPlaceholderImage(item.artist.images?.[0])) {
+        return item.artist.images[0] as ArtworkImage;
+      }
+    }
+    return undefined;
+  };
+
+  const genreImage = (genre: string): ArtworkImage =>
+    genrePhotos.get(genre) || artistImageForGenre(genre) || fallbackImage(`genre:${genre}`);
+
+  stats.topGenres = stats.topGenres.map(item => {
+    const image = genreImage(item.genre);
+    return { ...item, image: image.url, imageCredit: image.credit };
+  });
+  stats.genres = stats.genres.map(item => {
+    const image = genreImage(item.genre);
+    return { ...item, image: image.url, imageCredit: image.credit };
+  });
+
+  return stats;
+}

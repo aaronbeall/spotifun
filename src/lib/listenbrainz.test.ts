@@ -37,9 +37,10 @@ describe('ListenBrainz mapping', () => {
     expect(statsRangeFor('long_term')).toBe('all_time');
   });
 
-  it('builds a cover art URL only when both ids are present', () => {
+  it('builds a cover art URL from a release id, and a sized image when the archive id is present', () => {
     expect(coverArtUrl('release', 12)).toBe('https://coverartarchive.org/release/release/12-250.jpg');
-    expect(coverArtUrl('release', null)).toBeUndefined();
+    expect(coverArtUrl('release', null)).toBe('https://coverartarchive.org/release/release/front-250');
+    expect(coverArtUrl(null, 12)).toBeUndefined();
   });
 
   it('scales listener counts onto a 0-100 popularity score', () => {
@@ -68,6 +69,7 @@ describe('ListenBrainz mapping', () => {
     };
     expect(artistsFromListen(bare)[0]?.name).toBe('Broadcast');
     expect(trackFromListen(bare).id).toContain('Broadcast');
+    expect(trackFromListen(bare).album.images[0]?.url).toMatch(/^data:image\/svg/);
   });
 
   it('maps a stats recording and prefers genre tags', () => {

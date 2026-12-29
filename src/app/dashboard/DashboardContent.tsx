@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Medal, Music, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
+import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Medal, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
 import { formatDuration, formatNumber, getGenreColorMap, getGenreColorClass } from '@/utils';
 import Image from 'next/image';
 import FunStats from '@/components/features/FunStats';
@@ -12,6 +12,7 @@ import TimeRangeToggle from '@/components/TimeRangeToggle';
 import Rankings from '@/components/features/Rankings';
 import MusicProfile from '@/components/features/MusicProfile';
 import { PlayOverlay } from '@/components/PlayOverlay';
+import { ArtworkImg } from '@/components/ArtworkImg';
 import { NowPlayingWidget } from '@/components/NowPlayingWidget';
 import { GenreDebugPanel } from '@/components/GenreDebugPanel';
 import { usePersistedToggle } from '@/hooks/usePersistedToggle';
@@ -362,9 +363,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
   // Format number and duration functions are now imported from @/utils
 
-  // Representative image per genre, pulled from a top artist tagged with that genre
+  // Genre photos from Wikidata when present, otherwise a top artist tagged with that genre
   const genreImages = useMemo(() => {
     const map = new Map<string, string>();
+    const genres = rankedLists?.topGenres ?? stats?.topGenres ?? [];
+    genres.forEach(item => {
+      if (item.image) map.set(item.genre, item.image);
+    });
     const artists = rankedLists?.topArtists ?? stats?.topArtists ?? [];
     artists.forEach(artist => {
       const imageUrl = artist.images?.[0]?.url;
@@ -694,17 +699,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   onClick={() => trackOutboundOpen('artist')}
                   className="group relative block h-36 sm:h-48 rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
                 >
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={artist.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-purple-900 to-blue-900 flex items-center justify-center">
-                      <Music className="w-12 h-12 text-white opacity-70" />
-                    </div>
-                  )}
+                  <ArtworkImg
+                    src={imageUrl}
+                    alt={artist.name}
+                    seed={`artist:${artist.id}:${artist.name}`}
+                    title={artist.images?.[0]?.credit}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
                   <PlayOverlay />
                   {index < 3 && (
                     <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10">
@@ -777,15 +778,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                 >
                   <div className="absolute inset-0 flex items-center p-3 gap-3 sm:p-4 sm:gap-4">
                     <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-gray-600 flex items-center justify-center overflow-hidden shrink-0">
-                      {albumImage ? (
-                        <img
-                          src={albumImage}
-                          alt={track.album.name}
-                          className="w-full h-full object-cover rounded-lg shadow-md"
-                        />
-                      ) : (
-                        <Music className="w-6 h-6 text-gray-400" />
-                      )}
+                      <ArtworkImg
+                        src={albumImage}
+                        alt={track.album.name}
+                        seed={`track:${track.id}:${track.name}`}
+                        title={track.album?.images?.[0]?.credit}
+                        className="w-full h-full object-cover rounded-lg shadow-md"
+                      />
                       <PlayOverlay size="sm" />
                     </div>
                     <div className={`flex-1 min-w-0 ${index < 3 ? 'pr-5' : ''}`}>
@@ -853,10 +852,10 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
           {/* Genre Cards Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 mb-4">
-            {lists.topGenres.slice(0, showAllGenres ? lists.topGenres.length : GENRES_TO_SHOW).map(({ genre, count }, index) => {
+            {lists.topGenres.slice(0, showAllGenres ? lists.topGenres.length : GENRES_TO_SHOW).map(({ genre, count, image, imageCredit }, index) => {
               const colorClass = getGenreColorClass(genre, 'bg');
               const percentage = Math.round((count / lists.topGenres[0]?.count) * 100);
-              const imageUrl = genreImages.get(genre);
+              const imageUrl = image || genreImages.get(genre);
 
               return (
                 <a
@@ -875,15 +874,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   )}
                   <div className="flex items-center gap-2 sm:gap-3 mb-2">
                     <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-gray-700 flex items-center justify-center overflow-hidden shrink-0">
-                      {imageUrl ? (
-                        <img
-                          src={imageUrl}
-                          alt={genre}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Music className="w-4 h-4 text-gray-400" />
-                      )}
+                      <ArtworkImg
+                        src={imageUrl}
+                        alt={genre}
+                        seed={`genre:${genre}`}
+                        title={imageCredit}
+                        className="w-full h-full object-cover"
+                      />
                       <PlayOverlay size="sm" />
                     </div>
                     <div className={`min-w-0 flex-1 ${index < 3 ? 'pr-6' : ''}`}>

@@ -7,6 +7,14 @@
 
 import { isJunkTag } from '@/utils/junkTags';
 import { artistOutboundUrl, recordingOutboundUrl } from '@/lib/outboundLinks';
+import {
+  coverArtImages,
+  coverArtUrl as archiveCoverArtUrl,
+  enrichArtistArtwork,
+  fillTrackFallback,
+  isPlaceholderImage,
+  resolveMissingTrackCovers,
+} from '@/lib/artwork';
 import type { TimeRange } from '@/types';
 import { LIKED_SONGS_ID, PLAYLIST_ANALYSIS_CAP } from '@/types';
 import type { PlaylistCollection } from '@/lib/listeningStats';
@@ -51,8 +59,7 @@ export function popularityFromCount(count: number | null | undefined): number {
 }
 
 export function coverArtUrl(releaseMbid?: string | null, caaId?: number | null): string | undefined {
-  if (!releaseMbid || !caaId) return undefined;
-  return `https://coverartarchive.org/release/${releaseMbid}/${caaId}-250.jpg`;
+  return archiveCoverArtUrl({ caaReleaseMbid: releaseMbid, caaId });
 }
 
 interface CacheEntry {
@@ -200,12 +207,12 @@ export function artistsFromListen(listen: LbListen): ListeningApi.ArtistObjectSi
 export function trackFromListen(listen: LbListen, popularity = 0): ListeningApi.TrackObjectFull {
   const meta = listen.track_metadata ?? {};
   const mapping = meta.mbid_mapping;
-  const image = coverArtUrl(mapping?.caa_release_mbid, mapping?.caa_id);
   const name = mapping?.recording_name || meta.track_name || 'Unknown track';
   const albumName = meta.release_name || 'Unknown album';
   const artists = artistsFromListen(listen);
+  const id = trackId(listen);
   return {
-    id: trackId(listen),
+    id,
     name,
     duration_ms: meta.additional_info?.duration_ms || 0,
     popularity,
@@ -213,7 +220,12 @@ export function trackFromListen(listen: LbListen, popularity = 0): ListeningApi.
     album: {
       id: mapping?.release_mbid || mapping?.release_group_mbid || albumName,
       name: albumName,
-      images: image ? [{ url: image, height: 250, width: 250 }] : [],
+      images: coverArtImages({
+        caaReleaseMbid: mapping?.caa_release_mbid,
+        caaId: mapping?.caa_id,
+        releaseMbid: mapping?.release_mbid,
+        releaseGroupMbid: mapping?.release_group_mbid,
+      }, `track:${id}:${name}`),
       release_date: '',
     },
     external_urls: {
@@ -239,17 +251,22 @@ export function trackFromStat(recording: LbStatRecording): ListeningApi.TrackObj
       id: artistId(recording.artist_name || 'Unknown artist', recording.artist_mbids?.[0]),
       name: recording.artist_name || 'Unknown artist',
     }]) as ListeningApi.ArtistObjectSimplified[];
-  const image = coverArtUrl(recording.caa_release_mbid, recording.caa_id);
+  const id = recording.recording_mbid || `track:${recording.artist_name}|${recording.track_name}`;
+  const name = recording.track_name || 'Unknown track';
   return {
-    id: recording.recording_mbid || `track:${recording.artist_name}|${recording.track_name}`,
-    name: recording.track_name || 'Unknown track',
+    id,
+    name,
     duration_ms: 0,
     popularity: 0,
     artists,
     album: {
       id: recording.release_mbid || recording.release_name || 'album',
       name: recording.release_name || 'Unknown album',
-      images: image ? [{ url: image, height: 250, width: 250 }] : [],
+      images: coverArtImages({
+        caaReleaseMbid: recording.caa_release_mbid,
+        caaId: recording.caa_id,
+        releaseMbid: recording.release_mbid,
+      }, `track:${id}:${name}`),
       release_date: '',
     },
     external_urls: {
@@ -411,12 +428,32 @@ async function fetchArtistPopularity(ids: string[]): Promise<Map<string, number>
   return result;
 }
 
-async function fetchRecordingMetadata(ids: string[]): Promise<Map<string, { length?: number; year?: number; date?: string }>> {
-  const result = new Map<string, { length?: number; year?: number; date?: string }>();
+interface RecordingMeta {
+  length?: number;
+  year?: number;
+  date?: string;
+  caaId?: number;
+  caaReleaseMbid?: string;
+  releaseMbid?: string;
+  releaseGroupMbid?: string;
+}
+
+async function fetchRecordingMetadata(ids: string[]): Promise<Map<string, RecordingMeta>> {
+  const result = new Map<string, RecordingMeta>();
   const mbids = ids.filter(id => PLAYLIST_ID_PATTERN.test(id));
   for (let i = 0; i < mbids.length; i += RECORDING_BATCH) {
     const batch = mbids.slice(i, i + RECORDING_BATCH);
-    const { status, body } = await lbFetch<Record<string, { recording?: { length?: number; first_release_date?: string }; release?: { year?: number; date?: string } }>>(
+    const { status, body } = await lbFetch<Record<string, {
+      recording?: { length?: number; first_release_date?: string };
+      release?: {
+        year?: number;
+        date?: string;
+        caa_id?: number;
+        caa_release_mbid?: string;
+        mbid?: string;
+        release_group_mbid?: string;
+      };
+    }>>(
       '/1/metadata/recording/',
       {
         method: 'POST',
@@ -430,6 +467,10 @@ async function fetchRecordingMetadata(ids: string[]): Promise<Map<string, { leng
         length: row.recording?.length,
         year: row.release?.year,
         date: row.recording?.first_release_date || row.release?.date,
+        caaId: row.release?.caa_id,
+        caaReleaseMbid: row.release?.caa_release_mbid,
+        releaseMbid: row.release?.mbid,
+        releaseGroupMbid: row.release?.release_group_mbid,
       });
     }
   }
@@ -452,11 +493,21 @@ async function fetchRecordingPopularity(ids: string[]): Promise<Map<string, numb
   return result;
 }
 
-function applyTrackMeta(track: ListeningApi.TrackObjectFull, meta?: { length?: number; date?: string; year?: number }, popularity?: number) {
+function applyTrackMeta(track: ListeningApi.TrackObjectFull, meta?: RecordingMeta, popularity?: number) {
   if (meta?.length && !track.duration_ms) track.duration_ms = meta.length;
   if (meta?.date) track.album.release_date = meta.date;
   else if (meta?.year) track.album.release_date = String(meta.year);
   if (popularity != null) track.popularity = popularity;
+  if (isPlaceholderImage(track.album.images?.[0]) && meta) {
+    const images = coverArtImages({
+      caaReleaseMbid: meta.caaReleaseMbid,
+      caaId: meta.caaId,
+      releaseMbid: meta.releaseMbid,
+      releaseGroupMbid: meta.releaseGroupMbid,
+    }, `track:${track.id}:${track.name}`);
+    if (!isPlaceholderImage(images[0])) track.album.images = images;
+  }
+  fillTrackFallback(track);
 }
 
 export async function getNowPlaying(username: string) {
@@ -466,6 +517,7 @@ export async function getNowPlaying(username: string) {
   const listen = body?.payload?.listens?.[0];
   if (!listen) return { isPlaying: false, track: null };
   const track = trackFromListen(listen);
+  await enrichTracks([track]);
   return {
     isPlaying: true,
     track: {
@@ -549,18 +601,21 @@ function trackFromJspf(track: JspfTrack): ListeningApi.TrackObjectFull {
       name: artist.artist_credit_name || track.creator || 'Unknown artist',
     }))
     : [{ id: artistId(track.creator || 'Unknown artist'), name: track.creator || 'Unknown artist' }]) as ListeningApi.ArtistObjectSimplified[];
-  const image = coverArtUrl(meta?.caa_release_mbid, meta?.caa_id);
   const id = recordingIdFromIdentifier(track.identifier) || `track:${track.creator}|${track.title}`;
+  const name = track.title || 'Unknown track';
   return {
     id,
-    name: track.title || 'Unknown track',
+    name,
     duration_ms: track.duration || 0,
     popularity: 0,
     artists,
     album: {
       id: meta?.caa_release_mbid || track.album || 'album',
       name: track.album || 'Unknown album',
-      images: image ? [{ url: image, height: 250, width: 250 }] : [],
+      images: coverArtImages({
+        caaReleaseMbid: meta?.caa_release_mbid,
+        caaId: meta?.caa_id,
+      }, `track:${id}:${name}`),
       release_date: '',
     },
     external_urls: {
@@ -588,11 +643,18 @@ export async function getPlaylistCollection(username: string, playlistId: string
 }
 
 async function enrichTracks(tracks: ListeningApi.TrackObjectFull[]) {
-  const missing = tracks.filter(track => !track.duration_ms || !track.album.release_date || !track.popularity);
-  if (missing.length === 0) return;
+  const missing = tracks.filter(track =>
+    !track.duration_ms || !track.album.release_date || !track.popularity || isPlaceholderImage(track.album.images?.[0]),
+  );
+  if (missing.length === 0) {
+    for (const track of tracks) fillTrackFallback(track);
+    return;
+  }
   const meta = await fetchRecordingMetadata(missing.map(track => track.id));
   const popularity = await fetchRecordingPopularity(missing.map(track => track.id));
   for (const track of missing) applyTrackMeta(track, meta.get(track.id), popularity.get(track.id));
+  await resolveMissingTrackCovers(tracks);
+  for (const track of tracks) fillTrackFallback(track);
 }
 
 async function getLovedCollection(username: string): Promise<PlaylistCollection> {
@@ -633,6 +695,8 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
       const meta = await fetchRecordingMetadata(plays.map(play => play.track.id));
       const popularity = await fetchRecordingPopularity(plays.map(play => play.track.id));
       for (const play of plays) applyTrackMeta(play.track, meta.get(play.track.id), popularity.get(play.track.id));
+      await resolveMissingTrackCovers(plays.map(play => play.track));
+      for (const play of plays) fillTrackFallback(play.track);
       return plays;
     },
 
@@ -644,6 +708,8 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
       const meta = await fetchRecordingMetadata(tracks.map(track => track.id));
       const popularity = await fetchRecordingPopularity(tracks.map(track => track.id));
       for (const track of tracks) applyTrackMeta(track, meta.get(track.id), popularity.get(track.id));
+      await resolveMissingTrackCovers(tracks);
+      for (const track of tracks) fillTrackFallback(track);
       return tracks;
     },
 
@@ -671,6 +737,7 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
           external_urls: { spotify: artistOutboundUrl({ id, name: meta?.name || id.replace(/^artist:/, '') }) },
         } as unknown as ListeningApi.ArtistObjectFull;
       }
+      await enrichArtistArtwork(Object.values(artists));
       return artists;
     },
 
