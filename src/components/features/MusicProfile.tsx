@@ -73,7 +73,7 @@ function PlaylistMenuItem({
     <DropdownMenu.Item
       onSelect={() => {
         if (needsReconnect) {
-          window.location.href = '/api/auth/spotify';
+          window.location.href = '/connect';
           return;
         }
         onSelect(playlist);
@@ -270,7 +270,7 @@ export default function MusicProfile({
                       className="z-50 w-72 max-h-80 overflow-y-auto bg-gray-800 border border-gray-700 rounded-lg shadow-xl py-1"
                     >
                       <PlaylistMenuItem
-                        playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Liked Songs', trackCount: 0 }}
+                        playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Loved Tracks', trackCount: 0 }}
                         selected={selectedPlaylist.id === LIKED_SONGS_ID}
                         needsReconnect={likedSongsNeedsReconnect}
                         hideCount={playlistMenu.likedSongs == null && !likedSongsNeedsReconnect}
@@ -303,10 +303,10 @@ export default function MusicProfile({
             {likedSongsNeedsReconnect && (
               <button
                 type="button"
-                onClick={() => { window.location.href = '/api/auth/spotify'; }}
+                onClick={() => { window.location.href = '/connect'; }}
                 className="text-xs text-amber-300/80 hover:text-amber-200 transition-colors"
               >
-                Reconnect Spotify to read Liked Songs
+                Sign in again to read Loved Tracks
               </button>
             )}
 
@@ -550,7 +550,7 @@ export default function MusicProfile({
             </div>
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Powered by Spotify</span>
+              <span>Powered by ListenBrainz</span>
             </div>
           </div>
         </div>

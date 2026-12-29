@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTopArtists, getTopTracks } from '@/lib/spotify';
-import { setAuthCookies, UnauthenticatedError, withSpotifyAccessToken } from '@/lib/auth';
+import { createListenBrainzSource } from '@/lib/listenbrainz';
+import { requireSession, UnauthenticatedError } from '@/lib/session';
 import { calculateWeightedVACRSScore } from '@/utils/musicClassification';
 import { genreFamilySpread } from '@/utils/improvedClassification';
 import { EraSnapshot, ErasResponse, GenreStats, TimeRange } from '@/types';
 
 const RANGES: { timeRange: TimeRange; label: string }[] = [
-  { timeRange: 'short_term', label: 'About 4 weeks' },
+  { timeRange: 'short_term', label: 'This month' },
   { timeRange: 'medium_term', label: 'About 6 months' },
-  { timeRange: 'long_term', label: 'Several years' },
+  { timeRange: 'long_term', label: 'All time' },
 ];
 
 function snapshot(
@@ -59,19 +59,23 @@ function snapshot(
 
 export async function GET(request: NextRequest): Promise<NextResponse<ErasResponse | { error: string }>> {
   try {
-    const { result, refreshedTokens } = await withSpotifyAccessToken(request, async () => {
-      const [artists, tracks] = await Promise.all([
-        Promise.all(RANGES.map(range => getTopArtists(range.timeRange, 50))),
-        Promise.all(RANGES.map(range => getTopTracks(range.timeRange, 50))),
-      ]);
-      return {
-        eras: RANGES.map((range, index) => snapshot(range.timeRange, range.label, artists[index], tracks[index])),
-      };
+    const session = requireSession(request);
+    const source = createListenBrainzSource(session.username);
+    const artists: SpotifyApi.ArtistObjectFull[][] = [];
+    const tracks: SpotifyApi.TrackObjectFull[][] = [];
+    for (const range of RANGES) {
+      artists.push(await source.getTopArtists(range.timeRange, 50));
+      tracks.push(await source.getTopTracks(range.timeRange, 50));
+    }
+    const enriched = await Promise.all(artists.map(list => source.enhanceArtists(list)));
+    return NextResponse.json({
+      eras: RANGES.map((range, index) => snapshot(
+        range.timeRange,
+        range.label,
+        enriched[index].artists,
+        tracks[index],
+      )),
     });
-
-    const response = NextResponse.json(result);
-    if (refreshedTokens) setAuthCookies(response, refreshedTokens);
-    return response;
   } catch (error) {
     if (error instanceof UnauthenticatedError) {
       return NextResponse.json({ error: 'No access token' }, { status: 401 });

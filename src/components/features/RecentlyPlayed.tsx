@@ -226,7 +226,7 @@ export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, o
             </div>
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Powered by Spotify</span>
+              <span>Powered by ListenBrainz</span>
             </div>
           </div>
         </div>

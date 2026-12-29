@@ -22,8 +22,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Spotifun - Your Spotify Analytics Dashboard",
-  description: "Discover insights, stats, and fun feedback about your Spotify listening habits. Get your personalized music profile and achievements.",
+  title: "Spotifun - Your listening profile",
+  description: "Turn a ListenBrainz history into a music profile: genres, vibes, and a listener persona.",
 };
 
 export default function RootLayout({

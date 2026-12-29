@@ -24,6 +24,7 @@ import { SamplePlaylistDialog } from '@/components/SamplePlaylistDialog';
 import { SectionJumpMenu, type SectionLink } from '@/components/SectionJumpMenu';
 import { ShareModal } from '@/components/ShareModal';
 import { topArtistsShare, topGenresShare, topTracksShare } from '@/components/shareLists';
+import { ListenBrainzEmptyState } from '@/components/ListenBrainzEmptyState';
 import type { ShareContent } from '@/components/ShareCardTemplate';
 import { AchievementBoard } from '@/components/features/AchievementBoard';
 import { UnlockBoard, UnlockMeter } from '@/components/features/UnlockBoard';
@@ -33,7 +34,7 @@ import { noteApiCall, observeLogin, observeStatsResult, resetObservation, setAct
 import { UserProfile, Stats, TimeRange, DataMode, PlaylistSelection, LIKED_SONGS_ID } from '@/types';
 
 interface DashboardContentProps {
-  /** Render a made-up listener from the /api/demo endpoints instead of the signed-in Spotify account */
+  /** Render a made-up listener from the /api/demo endpoints instead of the signed-in ListenBrainz account */
   demo?: boolean;
 }
 
@@ -64,7 +65,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [dataMode, setDataMode] = useState<DataMode>('recent');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSelection>({
     id: LIKED_SONGS_ID,
-    name: 'Liked Songs',
+    name: 'Loved Tracks',
   });
   const [likedSongsNeedsReconnect, setLikedSongsNeedsReconnect] = useState(false);
   const [showAllArtists, setShowAllArtists] = useState(false);
@@ -135,6 +136,11 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       fetch(buildStatsUrl(range, limit, mode))
     ]);
 
+    if (userResponse.status === 401 && !demo) {
+      router.push('/connect');
+      return;
+    }
+
     if (userResponse.ok) {
       const userData = await userResponse.json();
       setUser(userData);
@@ -152,7 +158,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       noteApiCall('stats', false);
       setLastFetched(new Date());
     }
-  }, [apiBase, acceptStats, buildStatsUrl, demo]);
+  }, [apiBase, acceptStats, buildStatsUrl, demo, router]);
 
   const clearSample = useCallback(() => {
     const wasActive = sampleIdRef.current !== null;
@@ -160,7 +166,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     sampleIdRef.current = null;
     setSampleId(null);
     setSampleName(null);
-    if (wasActive) setSelectedPlaylist({ id: LIKED_SONGS_ID, name: 'Liked Songs' });
+    if (wasActive) setSelectedPlaylist({ id: LIKED_SONGS_ID, name: 'Loved Tracks' });
     return wasActive;
   }, []);
 
@@ -184,7 +190,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     fetchAll(timeRange, playLimit, dataMode)
       .catch((error) => {
         console.error('Error fetching data:', error);
-        router.push('/');
+        router.push(demo ? '/' : '/connect');
       })
       .finally(() => setIsInitialLoading(false));
     // Only run once on mount — timeRange/playLimit/dataMode changes are handled by their own handlers.
@@ -260,7 +266,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const handlePlaylistSelect = async (playlist: PlaylistSelection) => {
     const leavingSample = sampleIdRef.current !== null;
     if (playlist.id === LIKED_SONGS_ID && likedSongsNeedsReconnect) {
-      window.location.href = '/api/auth/spotify';
+      window.location.href = '/connect';
       return;
     }
     if (!leavingSample && dataMode === 'playlist' && selectedPlaylist.id === playlist.id) return;
@@ -392,7 +398,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const handleLogout = () => {
     setActiveUser(null);
     localStorage.removeItem('token');
-    router.push('/');
+    window.location.href = demo ? '/' : '/api/auth/logout';
   };
 
   const handleJournalCleared = () => {
@@ -401,13 +407,17 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setJournalTick(tick => tick + 1);
   };
 
+  if (!demo && user && (user.listenCount ?? 0) === 0) {
+    return <ListenBrainzEmptyState username={user.display_name || user.id} />;
+  }
+
   if (!user || !stats) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center p-6">
         <div className="text-center max-w-md">
           <h2 className="text-2xl font-bold text-white mb-4">Unable to load your data</h2>
           <p className="text-gray-300 mb-6">
-            We couldn&apos;t load your Spotify data. Please try refreshing the page or return to the home page to sign in again.
+            We couldn&apos;t load your ListenBrainz history. Please try refreshing the page or connect again.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button
@@ -566,7 +576,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               You&apos;re peeking at {user.display_name}&apos;s profile. Sam is pretend, but the music is real.
             </span>
             <a
-              href="/api/auth/spotify"
+              href="/connect"
               className="shrink-0 rounded-full bg-white/95 text-gray-900 font-semibold px-3 py-1 hover:bg-white transition-colors"
             >
               See your own stats
@@ -679,14 +689,19 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               );
             })}
           </div>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              onClick={() => setShowAllArtists(!showAllArtists)}
-              className="text-sm text-gray-300 hover:text-white px-4 py-2 rounded-full border border-gray-600 hover:border-gray-400 transition-colors bg-gray-800/50 hover:bg-gray-700/50"
-            >
-              {showAllArtists ? 'Show Less' : `Show All ${lists.topArtists.length} Artists`}
-            </button>
-          </div>
+          {lists.topArtists.length === 0 && (
+            <p className="text-sm text-gray-400">No artists in this range. Try All time if the latest listens are older.</p>
+          )}
+          {lists.topArtists.length > ARTISTS_TO_SHOW && (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => setShowAllArtists(!showAllArtists)}
+                className="text-sm text-gray-300 hover:text-white px-4 py-2 rounded-full border border-gray-600 hover:border-gray-400 transition-colors bg-gray-800/50 hover:bg-gray-700/50"
+              >
+                {showAllArtists ? 'Show Less' : `Show All ${lists.topArtists.length} Artists`}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Top Tracks */}
@@ -765,14 +780,19 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               );
             })}
           </div>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              onClick={() => setShowAllTracks(!showAllTracks)}
-              className="text-sm text-gray-300 hover:text-white px-4 py-2 rounded-full border border-gray-600 hover:border-gray-400 transition-colors bg-gray-800/50 hover:bg-gray-700/50"
-            >
-              {showAllTracks ? 'Show Less' : `Show All ${lists.topTracks.length} Tracks`}
-            </button>
-          </div>
+          {lists.topTracks.length === 0 && (
+            <p className="text-sm text-gray-400">No tracks in this range. Try All time if the latest listens are older.</p>
+          )}
+          {lists.topTracks.length > TRACKS_TO_SHOW && (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => setShowAllTracks(!showAllTracks)}
+                className="text-sm text-gray-300 hover:text-white px-4 py-2 rounded-full border border-gray-600 hover:border-gray-400 transition-colors bg-gray-800/50 hover:bg-gray-700/50"
+              >
+                {showAllTracks ? 'Show Less' : `Show All ${lists.topTracks.length} Tracks`}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Top Genres */}
@@ -850,6 +870,10 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
             })}
           </div>
 
+          {lists.topGenres.length === 0 && (
+            <p className="text-sm text-gray-400">No genres in this range. Try All time if the latest listens are older.</p>
+          )}
+
           {/* Show More/Less Button */}
           {lists.topGenres.length > GENRES_TO_SHOW && (
             <div className="mt-6 flex justify-center">
@@ -887,7 +911,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                     Badges
                   </h2>
                   <p className="mt-1 text-sm text-gray-400">
-                    For this Spotify account, on this browser. Another account signed in here keeps its own.
+                    For this ListenBrainz account, on this browser. Another account signed in here keeps its own.
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

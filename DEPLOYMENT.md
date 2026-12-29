@@ -5,7 +5,7 @@ This guide covers deploying Spotifun to Vercel, the recommended hosting platform
 ## 📋 Prerequisites
 
 - GitHub repository with Spotifun code
-- Spotify Developer Account
+- MetaBrainz account, with an OAuth application for ListenBrainz sign-in
 - Vercel account (free)
 
 ## 🎯 Why Vercel?
@@ -61,11 +61,10 @@ Before deploying, add these environment variables in Vercel dashboard:
 #### Required Variables:
 
 ```
-SPOTIFY_CLIENT_ID = your_spotify_client_id_here
-SPOTIFY_CLIENT_SECRET = your_spotify_client_secret_here
-SPOTIFY_REDIRECT_URI = https://your-app-name.vercel.app/api/auth/callback/spotify
-NEXTAUTH_URL = https://your-app-name.vercel.app
-NEXTAUTH_SECRET = your_production_secret_here
+METABRAINZ_CLIENT_ID = your_metabrainz_client_id_here
+METABRAINZ_CLIENT_SECRET = your_metabrainz_client_secret_here
+METABRAINZ_REDIRECT_URI = https://your-app-name.vercel.app/api/auth/listenbrainz/callback
+APP_URL = https://your-app-name.vercel.app
 ```
 
 #### How to Add Environment Variables:
