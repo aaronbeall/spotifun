@@ -1,26 +1,6 @@
-import { NextResponse } from 'next/server';
-import { spotifyApi } from '@/lib/spotify';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
-  try {
-    const scopes = [
-      'user-read-private',
-      'user-read-email',
-      'user-top-read',
-      'user-read-recently-played',
-      'user-read-playback-state',
-      'user-read-currently-playing',
-      'playlist-read-private',
-      'playlist-read-collaborative',
-      'user-library-read'
-    ];
-
-    const authURL = spotifyApi.createAuthorizeURL(scopes, 'state');
-    
-    return NextResponse.redirect(authURL);
-  } catch (error) {
-    console.error('Error creating Spotify auth URL:', error);
-    return NextResponse.json({ error: 'Failed to create auth URL' }, { status: 500 });
-  }
+/** Old Spotify sign-in links now start the ListenBrainz connect flow. */
+export async function GET(request: NextRequest) {
+  return NextResponse.redirect(new URL('/connect', request.url));
 }
-

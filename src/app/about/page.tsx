@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'About — Spotifun',
-  description: 'What Spotifun is, how to get in touch, and the privacy and terms that cover your Spotify connection.',
+  description: 'What Spotifun is, how to connect ListenBrainz, and the privacy and terms that cover that connection.',
 };
 
 export default function AboutPage() {
@@ -13,32 +13,46 @@ export default function AboutPage() {
         <p className="text-xs font-semibold uppercase tracking-widest text-violet-300">About</p>
         <h1 className="mt-2 text-4xl font-bold tracking-tight text-white">A mirror for your listening</h1>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
-          Spotifun reads a Spotify account and turns it into a profile: who you play, which genres show up,
+          Spotifun reads a ListenBrainz history and turns it into a profile: who you play, which genres show up,
           how mainstream or niche the songs are, and a named listener persona. It is a personal project,
           built to make taste legible.
         </p>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
-          The first aim was a whole play history. Spotify does not hand that over without clunky, costly
-          workarounds. Building another ingestion engine and charging for it was the other path. This one
-          stays free. It keeps nothing of you on a server, and it only knows the listening you open in the
-          app. If a paid version that ingested a full history is something you would want, write to{' '}
-          <a href="mailto:support@metamodernmonkey.com" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-200">
-            support@metamodernmonkey.com
-          </a>.
+          Spotify no longer gives a small app a public way to read everyone&apos;s listening. Last.fm now asks
+          the owner of an API key to pay for read access. ListenBrainz is the free listening log Spotifun uses
+          instead. You can keep playing on Spotify. ListenBrainz records the plays, and Spotifun reads that record.
         </p>
       </header>
 
       <section className="space-y-3">
+        <h2 className="text-xl font-semibold text-white">How to connect</h2>
+        <p>
+          Sign in with ListenBrainz. Spotifun does not ask you to type a username. The path is Spotify, then
+          ListenBrainz, then Spotifun:
+        </p>
+        <ol className="list-decimal space-y-2 pl-5">
+          <li>Keep listening on Spotify, or wherever you already play music.</li>
+          <li>Create a ListenBrainz account and connect Spotify in ListenBrainz settings, or import a Spotify history file.</li>
+          <li>Come back and sign in with that ListenBrainz account.</li>
+        </ol>
+        <p>
+          <Link href="/connect" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-200">
+            Open the connect page
+          </Link>
+        </p>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-xl font-semibold text-white">What you can look at</h2>
         <p>
-          After you connect Spotify, the dashboard can describe recently played tracks, your top artists,
-          your top tracks, Liked Songs, or any playlist you own or follow. The same cards follow that choice:
+          After you connect, the dashboard can describe recent listens, top artists, top tracks, Loved Tracks,
+          or a ListenBrainz playlist. The same cards follow that choice:
           artists, tracks, genres, popularity, a trait spectrum, a vibe, and a persona.
         </p>
         <p>
           Music Story maps the view you have open: the persona, replays, streaks, deep cuts, and how many
-          years the songs span. A separate comparison sets that view next to your own top artists across Spotify&apos;s
-          three time ranges. There is no global leaderboard.
+          years the songs span. A separate comparison sets that view next to your top artists across a month,
+          about six months, and all time. There is no global leaderboard.
         </p>
       </section>
 
@@ -59,23 +73,22 @@ export default function AboutPage() {
 
       <section id="privacy" className="scroll-mt-8 space-y-3">
         <h2 className="text-xl font-semibold text-white">Privacy</h2>
-        <p className="text-sm text-gray-500">Last updated November 12, 2026.</p>
+        <p className="text-sm text-gray-500">Last updated December 28, 2026.</p>
         <p>
-          Spotifun does not keep a user database on a server. Connecting Spotify grants the app permission to read
-          your profile and email, top artists and tracks, recently played tracks, current playback, private
-          and collaborative playlists, and Liked Songs. You can revoke that access from your Spotify account
-          at any time.
+          Spotifun does not keep a user database on a server. Signing in with ListenBrainz tells Spotifun which
+          account you are. Spotifun then reads that account&apos;s public listening history, stats, Loved Tracks,
+          playlists, and now-playing status. You can revoke Spotifun from your MetaBrainz account at any time.
         </p>
         <p>
-          This browser keeps a separate journal for each Spotify account you sign in with: sign-ins, the
+          This browser keeps a separate journal for each ListenBrainz account you sign in with: sign-ins, the
           profile requests you make, the persona and vibe each result lands on, and genre names that do not
           match the trait list. The badges on your dashboard read that account&apos;s journal. It is not uploaded.
           Settings on the dashboard can forget it.
         </p>
         <p>
-          Spotify access and refresh tokens are stored in httpOnly cookies so the server can request your
-          library on your behalf. The access cookie lasts as long as Spotify says the token does. The refresh
-          cookie lasts 30 days. Spotifun does not sell this data and does not use it for advertising.
+          The ListenBrainz username, and the MetaBrainz access and refresh tokens from sign-in, are stored in
+          httpOnly cookies. The username cookie lasts 30 days. Spotifun does not sell this data and does not use
+          it for advertising.
         </p>
         <p>
           The site loads Google Tag Manager (GTM-5ZH965VP) to measure how the site is used: which pages are
@@ -83,8 +96,8 @@ export default function AboutPage() {
           data is sent to Google. The listening journal stored in this browser is not uploaded.
         </p>
         <p>
-          When Spotify returns few genres for an artist, the server may look that artist up on Last.fm and
-          cache the tags. That lookup is by artist name. Last.fm is not told who you are.
+          Genre tags come from MusicBrainz, through ListenBrainz metadata. Those lookups use artist ids from
+          the listens. MusicBrainz is not told who you are.
         </p>
       </section>
 
@@ -92,11 +105,11 @@ export default function AboutPage() {
         <h2 className="text-xl font-semibold text-white">Terms</h2>
         <p>
           Spotifun is offered as-is, for personal use. There is no warranty. The profiles are an interpretation
-          of genre tags and your Spotify library. They are not a diagnosis, a credit score, or a statement from Spotify.
+          of genre tags and your ListenBrainz history. They are not a diagnosis, a credit score, or a statement from Spotify or ListenBrainz.
         </p>
         <p>
-          You are responsible for the Spotify account you connect. Do not use Spotifun to scrape accounts that
-          are not yours, or in a way that breaks Spotify&apos;s own terms. Visits are measured as described in
+          You are responsible for the ListenBrainz account you connect. Do not use Spotifun to scrape accounts that
+          are not yours, or in a way that breaks ListenBrainz or MusicBrainz terms. Visits are measured as described in
           the privacy section.
         </p>
         <p>
@@ -110,10 +123,10 @@ export default function AboutPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-white">Spotify and other names</h2>
+        <h2 className="text-xl font-semibold text-white">Names</h2>
         <p>
-          Spotifun is not affiliated with, endorsed by, or sponsored by Spotify AB. Spotify and the Spotify
-          logo are trademarks of Spotify AB. Last.fm is a trademark of its owner. Genre enrichment uses the Last.fm API.
+          Spotifun is not affiliated with, endorsed by, or sponsored by Spotify AB, ListenBrainz, or the MetaBrainz Foundation.
+          Spotify is a trademark of Spotify AB. Listening data comes from ListenBrainz. Genre tags come from MusicBrainz.
         </p>
       </section>
 

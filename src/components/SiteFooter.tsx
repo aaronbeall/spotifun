@@ -30,17 +30,8 @@ export function SiteFooter() {
           . All rights reserved.
         </p>
         <p className="max-w-2xl text-xs leading-relaxed">
-          Spotifun is an independent project and is not affiliated with, endorsed, or sponsored by Spotify AB.
-          Spotify is a trademark of Spotify AB. Genre data may be enhanced with{' '}
-          <a
-            href="https://www.last.fm"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-gray-400 underline decoration-white/20 underline-offset-2 hover:text-gray-300"
-          >
-            Last.fm
-          </a>
-          .
+          Spotifun is an independent project. Listening history comes from ListenBrainz, and genre tags come from MusicBrainz.
+          Spotify is a trademark of Spotify AB. Spotifun is not affiliated with Spotify, ListenBrainz, or MetaBrainz.
         </p>
         <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
           {LINKS.map(link => (

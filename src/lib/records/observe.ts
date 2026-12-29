@@ -1,4 +1,5 @@
 import type { Stats } from '@/types';
+import { canUnlockFromStats } from '@/lib/playlistOffer';
 import { findBestMatchingVibe } from '@/utils/musicVibesAnalyzer';
 import { getUserPersona } from '@/utils/musicPersonas';
 import { earnedIds, evaluateAchievements, type AchievementView } from './achievements';
@@ -59,6 +60,7 @@ export function noteApiCall(name: string, ok: boolean, detail: Detail = {}): voi
  */
 export async function observeStatsResult(stats: Stats): Promise<JournalNews> {
   if (!activeUserId) return EMPTY_NEWS;
+  if (!canUnlockFromStats(stats)) return EMPTY_NEWS;
   const userId = activeUserId;
   const persona = getUserPersona(stats);
   const vibe = findBestMatchingVibe(stats.genres).vibe;

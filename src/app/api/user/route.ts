@@ -1,35 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { spotifyApi } from '@/lib/spotify';
-import { setAuthCookies, UnauthenticatedError, withSpotifyAccessToken } from '@/lib/auth';
+import { getListenCount, ListenBrainzError } from '@/lib/listenbrainz';
+import { requireSession, UnauthenticatedError } from '@/lib/session';
 import { UserProfile } from '@/types';
 
 export async function GET(request: NextRequest): Promise<NextResponse<UserProfile | { error: string }>> {
   try {
-    const { result: body, refreshedTokens } = await withSpotifyAccessToken(request, async () => {
-      const { body } = await spotifyApi.getMe();
-      return body;
-    });
-
-    const userResponse: UserProfile = {
-      id: body.id,
-      display_name: body.display_name || '',
-      images: body.images || [],
-      email: body.email,
-      product: body.product,
-      followers: body.followers ? { total: body.followers.total } : undefined
+    const session = requireSession(request);
+    const listenCount = await getListenCount(session.username);
+    const user: UserProfile = {
+      id: session.username,
+      display_name: session.username,
+      images: [],
+      listenCount,
     };
-
-    const response = NextResponse.json(userResponse);
-    if (refreshedTokens) setAuthCookies(response, refreshedTokens);
-    return response;
+    return NextResponse.json(user);
   } catch (error) {
     if (error instanceof UnauthenticatedError) {
       return NextResponse.json({ error: 'No access token' }, { status: 401 });
     }
+    if (error instanceof ListenBrainzError && error.status === 404) {
+      return NextResponse.json({ error: 'ListenBrainz user not found' }, { status: 404 });
+    }
     console.error('Error fetching user data:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch user data' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch user data' }, { status: 500 });
   }
 }

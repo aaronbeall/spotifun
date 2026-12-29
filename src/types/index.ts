@@ -74,6 +74,8 @@ export interface UserProfile {
   followers?: {
     total: number;
   };
+  /** ListenBrainz listen count. Zero means the account is connected but has no history yet. */
+  listenCount?: number;
   name?: string;          // For compatibility with components that might expect a name
   image?: string;         // For compatibility with components that might expect an image URL
 }

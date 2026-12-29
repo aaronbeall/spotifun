@@ -61,7 +61,7 @@ function ConnectButton({ isConnecting, onClick, className }: { isConnecting: boo
       ) : (
         <>
           <Headphones className="h-4 w-4" />
-          Connect Spotify
+          Connect ListenBrainz
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </>
       )}
@@ -92,7 +92,7 @@ export default function Home() {
 
   const handleConnect = () => {
     setIsConnecting(true);
-    window.location.href = '/api/auth/spotify';
+    window.location.href = '/connect';
   };
 
   return (
@@ -120,8 +120,8 @@ export default function Home() {
               <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">your listening.</span>
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-gray-300 sm:mt-6 sm:text-lg">
-              Spotifun digs through your Spotify history and turns it into vibes, genre maps, stream charts, a listener persona and a few silly badges.
-              Poke around, see what turns up, and send the weird bits to your friends.
+              Spotifun reads the listening history in ListenBrainz and turns it into vibes, genre maps, stream charts, a listener persona and a few silly badges.
+              Keep playing on Spotify, send those plays to ListenBrainz, then sign in here.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
               <ConnectButton isConnecting={isConnecting} onClick={handleConnect} />
@@ -133,7 +133,11 @@ export default function Home() {
                 Peek at Sam&apos;s profile
               </Link>
             </div>
-            <p className="mt-5 text-sm text-gray-500">Sam is pretend. The music is real.</p>
+            <p className="mt-5 text-sm text-gray-500">
+              Spotify still plays the music. ListenBrainz keeps the history. Spotifun reads that history.
+              {' '}
+              <Link href="/connect" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-200">See how to connect</Link>.
+            </p>
           </motion.div>
 
           <motion.div
@@ -217,7 +221,7 @@ export default function Home() {
             <Image src="/logo.png" alt="" width={72} height={72} className="h-16 w-16" />
           </Link>
           <h2 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Curious what&apos;s in yours?</h2>
-          <p className="mt-4 text-lg text-gray-400">It only reads your listening history. Your playlists stay exactly as they are.</p>
+          <p className="mt-4 text-lg text-gray-400">It only reads the ListenBrainz history you sign in with. Your Spotify account stays yours.</p>
           <ConnectButton isConnecting={isConnecting} onClick={handleConnect} className="mt-8" />
         </motion.div>
       </section>
