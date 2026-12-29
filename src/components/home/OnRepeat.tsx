@@ -3,6 +3,7 @@
 import type { Stats } from '@/types';
 import { cn, getGenreColorClass } from '@/utils';
 import { artistOutboundUrl } from '@/lib/outboundLinks';
+import { ArtworkImg } from '@/components/ArtworkImg';
 
 /** Two drifting rows: top artists (photos) and top tracks (album covers), plus genre chips */
 export function OnRepeat({ stats }: { stats: Stats }) {
@@ -28,9 +29,13 @@ export function OnRepeat({ stats }: { stats: Stats }) {
               tabIndex={i >= artists.length ? -1 : undefined}
               className="group relative block h-44 w-36 shrink-0 overflow-hidden rounded-xl bg-gray-800 sm:h-52 sm:w-44"
             >
-              {artist.images?.[0]?.url && (
-                <img src={artist.images[0].url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              )}
+              <ArtworkImg
+                src={artist.images?.[0]?.url}
+                alt=""
+                seed={`artist:${artist.id}:${artist.name}`}
+                title={artist.images?.[0]?.credit}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
               <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/85 via-black/10 to-transparent p-3">
                 <span className="text-xs font-bold text-white/60">#{(i % artists.length) + 1}</span>
                 <span className="font-bold leading-tight text-white">{artist.name}</span>
@@ -48,9 +53,13 @@ export function OnRepeat({ stats }: { stats: Stats }) {
               aria-hidden={i >= tracks.length}
               className="flex w-64 shrink-0 items-center gap-3 rounded-xl border border-white/5 bg-gray-800/70 p-2.5"
             >
-              {track.album.images?.[0]?.url && (
-                <img src={track.album.images[0].url} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-              )}
+              <ArtworkImg
+                src={track.album.images?.[0]?.url}
+                alt=""
+                seed={`track:${track.id}:${track.name}`}
+                title={track.album.images?.[0]?.credit}
+                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+              />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-white">{track.name}</p>
                 <p className="truncate text-xs text-gray-400">{track.artists.map(a => a.name).join(', ')}</p>

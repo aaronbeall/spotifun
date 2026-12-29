@@ -87,7 +87,7 @@ export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, o
                 name: stats.genres[0].genre,
                 percentage: Math.round((stats.genres[0].playCount / stats.overview.totalPlays) * 100),
                 count: stats.genres[0].playCount,
-                image: (() => {
+                image: stats.genres[0].image || (() => {
                   // First find an artist that has this genre
                   const genreArtist = stats.artists.find(a => 
                     a.artist.genres?.includes(stats.genres[0].genre)

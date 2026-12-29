@@ -115,7 +115,7 @@ export function WrappedMusicProfile({ stats, isLoadingTimeRange, playLimit, onPl
   const topGenre = useMemo(() => stats.genres.length > 0 ? {
     name: stats.genres[0].genre,
     ...(showCollectionCounts ? { count: stats.genres[0].playCount } : {}),
-    image: genreImages.get(stats.genres[0].genre),
+    image: stats.genres[0].image || genreImages.get(stats.genres[0].genre),
   } : undefined, [stats, genreImages, showCollectionCounts]);
 
   // A purpose-built summary of whichever card is active, used to render the

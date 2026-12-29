@@ -120,9 +120,9 @@ export function topGenresShare(stats: Stats, images: Map<string, string>): Share
     color: { light: '#c084fc', dark: '#581c87' },
     visual: genres.length > 0 ? (
       <RankedShareGrid
-        items={genres.slice(0, 8).map(({ genre, count }) => ({
+        items={genres.slice(0, 8).map(({ genre, count, image }) => ({
           name: label(genre),
-          image: images.get(genre),
+          image: image || images.get(genre),
           detail: `${count} ${count === 1 ? 'artist' : 'artists'}`,
         }))}
       />

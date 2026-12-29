@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createListenBrainzSource, getPlaylistCollection, InvalidPlaylistError, ListenBrainzError } from '@/lib/listenbrainz';
+import { enrichStatsArtwork } from '@/lib/artwork';
 import { computeStats, parseStatsParams, stripInternalFields } from '@/lib/statsPipeline';
 import { requireSession, UnauthenticatedError } from '@/lib/session';
 import { LIKED_SONGS_ID, Stats } from '@/types';
@@ -15,13 +16,13 @@ export async function GET(request: NextRequest): Promise<NextResponse<Stats | { 
       ? await getPlaylistCollection(session.username, playlistId)
       : null;
 
-    const stats = await computeStats(source, {
+    const stats = await enrichStatsArtwork(await computeStats(source, {
       timeRange,
       limit,
       mode,
       playlist,
       includeDebug: process.env.NODE_ENV === 'development',
-    });
+    }));
 
     return new NextResponse<Stats>(JSON.stringify(stats, stripInternalFields), {
       headers: { 'content-type': 'application/json' },

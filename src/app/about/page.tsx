@@ -149,6 +149,8 @@ export default function AboutPage() {
         <p>
           Spotifun is not affiliated with, endorsed by, or sponsored by Spotify AB, ListenBrainz, or the MetaBrainz Foundation.
           Spotify is a trademark of Spotify AB. Listening data comes from ListenBrainz. Genre tags come from MusicBrainz.
+          Album covers come from the Cover Art Archive. Artist and genre photos come from Wikidata and Wikimedia Commons,
+          and each photo keeps its Commons credit. When a free image is missing, Spotifun draws a placeholder.
         </p>
       </section>
 
