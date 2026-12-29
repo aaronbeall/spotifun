@@ -11,7 +11,7 @@ import FunStats from '@/components/features/FunStats';
 import TimeRangeToggle from '@/components/TimeRangeToggle';
 import Rankings from '@/components/features/Rankings';
 import MusicProfile from '@/components/features/MusicProfile';
-import { SpotifyPlayOverlay } from '@/components/SpotifyPlayOverlay';
+import { PlayOverlay } from '@/components/PlayOverlay';
 import { NowPlayingWidget } from '@/components/NowPlayingWidget';
 import { GenreDebugPanel } from '@/components/GenreDebugPanel';
 import { usePersistedToggle } from '@/hooks/usePersistedToggle';
@@ -30,7 +30,7 @@ import { AchievementBoard } from '@/components/features/AchievementBoard';
 import { TipNudge } from '@/components/TipJar';
 import { TIP_URL } from '@/lib/tips';
 import { UnlockBoard, UnlockMeter } from '@/components/features/UnlockBoard';
-import { trackEvent, trackListExpand, trackProfileResult, trackSpotifyOpen, trackUnlock, trackViewChange, type ProfileContext } from '@/lib/analytics';
+import { trackEvent, trackListExpand, trackProfileResult, trackOutboundOpen, trackUnlock, trackViewChange, type ProfileContext } from '@/lib/analytics';
 import { artistOutboundUrl, genreOutboundUrl, outboundSiteName, trackOutboundUrl } from '@/lib/outboundLinks';
 import { findBestMatchingVibe } from '@/utils/musicVibesAnalyzer';
 import { getUserPersona } from '@/utils/musicPersonas';
@@ -85,7 +85,6 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
   const isDev = process.env.NODE_ENV === 'development';
   const [debugPanelEnabled, setDebugPanelEnabled] = usePersistedToggle('spotifun.debugPanel', false);
-  const [lastFmEnabled, setLastFmEnabled] = usePersistedToggle('spotifun.lastFmEnrichment', true);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [news, setNews] = useState<JournalNews | null>(null);
   const [listShare, setListShare] = useState<ShareContent | null>(null);
@@ -151,14 +150,12 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     range: TimeRange,
     limit: number,
     mode: DataMode,
-    lastFm: boolean = lastFmEnabled,
     playlistId: string = selectedPlaylist.id
   ) => {
     const params = new URLSearchParams({ timeRange: range, limit: String(limit), mode });
     if (mode === 'playlist') params.set('playlist', playlistId);
-    if (!lastFm) params.set('lastfm', '0');
     return `${apiBase}/stats?${params}`;
-  }, [apiBase, lastFmEnabled, selectedPlaylist.id]);
+  }, [apiBase, selectedPlaylist.id]);
 
   const fetchAll = useCallback(async (range: TimeRange, limit: number, mode: DataMode, replaceLists = false) => {
     const [userResponse, statsResponse] = await Promise.all([
@@ -317,7 +314,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetch(buildStatsUrl(timeRange, playLimit, 'playlist', lastFmEnabled, playlist.id));
+      const response = await fetch(buildStatsUrl(timeRange, playLimit, 'playlist', playlist.id));
       if (response.status === 403 && playlist.id === LIKED_SONGS_ID) {
         setLikedSongsNeedsReconnect(true);
         setSelectedPlaylist(previousPlaylist);
@@ -353,24 +350,6 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       const response = await fetch(buildStatsUrl(timeRange, playLimit, newMode));
       if (response.ok) {
         acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
-      } else if (!demo) {
-        noteApiCall('stats', false);
-      }
-    } catch (error) {
-      console.error('Error fetching stats:', error);
-    } finally {
-      setIsLoadingTimeRange(false);
-    }
-  };
-
-  const handleLastFmToggle = async (enabled: boolean) => {
-    setLastFmEnabled(enabled);
-    if (sampleIdRef.current) return;
-    setIsLoadingTimeRange(true);
-    try {
-      const response = await fetch(buildStatsUrl(timeRange, playLimit, dataMode, enabled));
-      if (response.ok) {
-        acceptStats(await response.json());
       } else if (!demo) {
         noteApiCall('stats', false);
       }
@@ -712,7 +691,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Open ${artist.name} on ${outboundSiteName(artistUrl)}`}
-                  onClick={() => trackSpotifyOpen('artist')}
+                  onClick={() => trackOutboundOpen('artist')}
                   className="group relative block h-36 sm:h-48 rounded-xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
                 >
                   {imageUrl ? (
@@ -726,7 +705,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                       <Music className="w-12 h-12 text-white opacity-70" />
                     </div>
                   )}
-                  <SpotifyPlayOverlay />
+                  <PlayOverlay />
                   {index < 3 && (
                     <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10">
                       <RankMark rank={(index + 1) as 1 | 2 | 3} />
@@ -793,7 +772,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Open ${track.name} on ${outboundSiteName(trackUrl)}`}
-                  onClick={() => trackSpotifyOpen('track')}
+                  onClick={() => trackOutboundOpen('track')}
                   className="group relative block h-24 sm:h-32 rounded-xl overflow-hidden bg-gray-700/50 hover:bg-gray-700 transition-all duration-300"
                 >
                   <div className="absolute inset-0 flex items-center p-3 gap-3 sm:p-4 sm:gap-4">
@@ -807,7 +786,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                       ) : (
                         <Music className="w-6 h-6 text-gray-400" />
                       )}
-                      <SpotifyPlayOverlay size="sm" />
+                      <PlayOverlay size="sm" />
                     </div>
                     <div className={`flex-1 min-w-0 ${index < 3 ? 'pr-5' : ''}`}>
                       <h3 className="font-medium text-white truncate">{track.name}</h3>
@@ -886,7 +865,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Open ${genre} on MusicBrainz`}
-                  onClick={() => trackSpotifyOpen('genre')}
+                  onClick={() => trackOutboundOpen('genre')}
                   className="relative bg-gray-800/40 hover:bg-gray-800/80 border border-gray-700/50 rounded-lg p-3 sm:p-4 transition-colors group block"
                 >
                   {index < 3 && (
@@ -905,7 +884,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                       ) : (
                         <Music className="w-4 h-4 text-gray-400" />
                       )}
-                      <SpotifyPlayOverlay size="sm" />
+                      <PlayOverlay size="sm" />
                     </div>
                     <div className={`min-w-0 flex-1 ${index < 3 ? 'pr-6' : ''}`}>
                       <h3 className="text-sm sm:text-base font-medium text-white capitalize truncate">
@@ -988,7 +967,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
         {/* Rankings */}
         <div id="time" className="mb-6 sm:mb-8 scroll-mt-20 sm:scroll-mt-24">
-          <Rankings stats={stats} />
+          <Rankings stats={stats} demo={demo} />
         </div>
 
       </div>
@@ -1014,9 +993,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
           displayName={user.display_name || 'this account'}
           userId={user.id}
           journalTick={journalTick}
-          lastFmEnabled={lastFmEnabled}
           debugPanelEnabled={debugPanelEnabled}
-          onLastFmChange={handleLastFmToggle}
           onDebugChange={setDebugPanelEnabled}
           onJournalCleared={handleJournalCleared}
           onClose={() => setSettingsOpen(false)}
@@ -1027,7 +1004,6 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
         <GenreDebugPanel
           debugData={stats.debugGenreData}
           overallCoverage={stats.overview.genreCoverage}
-          lastFmStatus={stats.debugLastFmStatus}
           isLoading={isLoadingTimeRange}
           isOpen={debugPanelOpen}
           onOpenChange={setDebugPanelOpen}

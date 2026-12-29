@@ -1,16 +1,15 @@
 /**
  * Example listening data for the example profile (/example).
  *
- * The listener is made up, but the artists, albums and songs are real. Artwork and Spotify
- * links are looked up at runtime (./artwork.ts) and fall back to generated art when that
- * lookup isn't available. The objects use the same Spotify Web API shapes the live endpoints
- * return, so the real stats pipeline and dashboard components run on them unchanged.
+ * The listener is made up, but the artists, albums and songs are real. Artwork is generated.
+ * The objects use the same listening shapes the live endpoints return, so the real stats
+ * pipeline and dashboard components run on them unchanged.
  * Generation is seeded, so the dataset is the same on every request apart from play
  * timestamps, which are anchored to "now".
  */
 import type { ListeningDataSource } from '@/lib/statsPipeline';
 import type { NowPlaying, TimeRange, UserProfile } from '@/types';
-import type { Artwork } from './artwork';
+import { artistOutboundUrl, recordingOutboundUrl, trackOutboundUrl } from '@/lib/outboundLinks';
 
 // ---------- Seeded randomness ----------
 
@@ -74,7 +73,7 @@ function coverArt(seed: string, hue: number): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-const images = (url: string): SpotifyApi.ImageObject[] => [{ url, width: 300, height: 300 }];
+const images = (url: string): ListeningApi.ImageObject[] => [{ url, width: 300, height: 300 }];
 
 // ---------- Catalog ----------
 
@@ -87,11 +86,11 @@ interface AlbumSeed {
 interface ArtistSeed {
   name: string;
   genres: string[];
-  /** Rough Spotify popularity (0-100). An estimate, not live data. */
+  /** Rough popularity (0-100). An estimate, not live data. */
   popularity: number;
   /** How much the example listener likes them: [short_term, medium_term, long_term] */
   affinity: [number, number, number];
-  /** Hue for the fallback art used when real artwork can't be looked up */
+  /** Hue for the generated cover art */
   hue: number;
   /** Typical track length in minutes */
   length?: [number, number];
@@ -100,7 +99,7 @@ interface ArtistSeed {
 
 // The example listener: real artists and real songs. A dream-pop and indie kid with a synthwave
 // habit, a lo-fi study playlist, a jazz-nerd streak and a few chaotic detours (yes, the metal is load-bearing).
-// Artwork and Spotify links are looked up at runtime (see ./artwork.ts); everything else lives here.
+// Cover art is generated from these seeds.
 const ARTIST_SEEDS: ArtistSeed[] = [
   { name: 'Beach House', genres: ['dream pop', 'indie pop', 'shoegaze'], popularity: 72, affinity: [9, 10, 9], hue: 265, length: [4, 6],
     albums: [{ name: 'Depression Cherry', year: 2015, tracks: ['Space Song', 'Levitation', 'PPP'] }, { name: 'Bloom', year: 2012, tracks: ['Myth', 'Wild'] }] },
@@ -165,32 +164,30 @@ const slug = (value: string) => value.toLowerCase().normalize('NFD').replace(/[^
 const RANGE_INDEX: Record<TimeRange, number> = { short_term: 0, medium_term: 1, long_term: 2 };
 
 interface DemoTrack {
-  track: SpotifyApi.TrackObjectFull;
+  track: ListeningApi.TrackObjectFull;
   artistIndex: number;
   /** How catchy this track is relative to the rest of the artist's catalog */
   appeal: number;
 }
 
 interface DemoCatalog {
-  artists: SpotifyApi.ArtistObjectFull[];
+  artists: ListeningApi.ArtistObjectFull[];
   tracks: DemoTrack[];
 }
-
-/** Search link used until (or unless) the real Spotify link is looked up */
-const searchUrl = (query: string) => `https://open.spotify.com/search/${encodeURIComponent(query)}`;
 
 function buildCatalog(): DemoCatalog {
   const rng = createRng(20251102);
 
-  const artists = ARTIST_SEEDS.map((seed): SpotifyApi.ArtistObjectFull => {
+  const artists = ARTIST_SEEDS.map((seed): ListeningApi.ArtistObjectFull => {
     const id = `demo-artist-${slug(seed.name)}`;
+    const url = artistOutboundUrl({ id, name: seed.name });
     return {
       id,
       name: seed.name,
       type: 'artist',
-      uri: `spotify:artist:${id}`,
-      href: `https://api.spotify.com/v1/artists/${id}`,
-      external_urls: { spotify: searchUrl(seed.name) },
+      uri: id,
+      href: url,
+      external_urls: { spotify: url },
       genres: seed.genres,
       popularity: seed.popularity,
       followers: { href: null, total: Math.round(seed.popularity ** 3 * (2 + rng() * 6)) },
@@ -201,12 +198,12 @@ function buildCatalog(): DemoCatalog {
   const tracks: DemoTrack[] = [];
   ARTIST_SEEDS.forEach((seed, artistIndex) => {
     const artist = artists[artistIndex];
-    const artistRef: SpotifyApi.ArtistObjectSimplified = {
+    const artistRef: ListeningApi.ArtistObjectSimplified = {
       id: artist.id, name: artist.name, type: 'artist', uri: artist.uri, href: artist.href, external_urls: artist.external_urls,
     };
     seed.albums.forEach((albumSeed, a) => {
       const albumId = `demo-album-${slug(seed.name)}-${slug(albumSeed.name)}`;
-      const album: SpotifyApi.AlbumObjectSimplified = {
+      const album: ListeningApi.AlbumObjectSimplified = {
         id: albumId,
         name: albumSeed.name,
         type: 'album',
@@ -216,9 +213,9 @@ function buildCatalog(): DemoCatalog {
         images: images(coverArt(albumId, (seed.hue + a * 35) % 360)),
         release_date: `${albumSeed.year}`,
         release_date_precision: 'year',
-        uri: `spotify:album:${albumId}`,
-        href: `https://api.spotify.com/v1/albums/${albumId}`,
-        external_urls: { spotify: searchUrl(`${albumSeed.name} ${seed.name}`) },
+        uri: albumId,
+        href: artistOutboundUrl({ id: artist.id, name: seed.name }),
+        external_urls: { spotify: artistOutboundUrl({ id: artist.id, name: seed.name }) },
       };
       const [minLength, maxLength] = seed.length ?? [2.6, 4.6];
       albumSeed.tracks.forEach((name, t) => {
@@ -231,9 +228,9 @@ function buildCatalog(): DemoCatalog {
             id,
             name,
             type: 'track',
-            uri: `spotify:track:${id}`,
-            href: `https://api.spotify.com/v1/tracks/${id}`,
-            external_urls: { spotify: searchUrl(`${name} ${seed.name}`) },
+            uri: id,
+            href: recordingOutboundUrl(undefined, name, seed.name),
+            external_urls: { spotify: recordingOutboundUrl(undefined, name, seed.name) },
             external_ids: {},
             album,
             artists: [artistRef],
@@ -253,53 +250,11 @@ function buildCatalog(): DemoCatalog {
   return { artists, tracks };
 }
 
-/** Lookup key for an album in `Artwork.albums` */
-export const albumKey = (artist: string, album: string) => `${artist}|${album}`;
-
-/** Artist names and albums the artwork lookup should resolve */
-export function getArtworkQueries(): { artists: string[]; albums: { artist: string; album: string }[] } {
-  return {
-    artists: ARTIST_SEEDS.map(seed => seed.name),
-    albums: ARTIST_SEEDS.flatMap(seed => seed.albums.map(album => ({ artist: seed.name, album: album.name }))),
-  };
-}
-
-/** Swaps in real artwork and Spotify links wherever the lookup found them */
-function applyArtwork(base: DemoCatalog, artwork: Artwork): DemoCatalog {
-  const artistById = new Map(base.artists.map(artist => {
-    const found = artwork.artists[artist.name];
-    return [artist.id, found ? { ...artist, images: found.images, external_urls: { spotify: found.url } } : artist];
-  }));
-  const ref = (artist: SpotifyApi.ArtistObjectSimplified): SpotifyApi.ArtistObjectSimplified => {
-    const full = artistById.get(artist.id);
-    return full ? { ...artist, external_urls: full.external_urls } : artist;
-  };
-  const albums = new Map<string, SpotifyApi.AlbumObjectSimplified>();
-  const tracks = base.tracks.map(item => {
-    const { album } = item.track;
-    let resolved = albums.get(album.id);
-    if (!resolved) {
-      const found = artwork.albums[albumKey(album.artists[0].name, album.name)];
-      resolved = { ...album, artists: album.artists.map(ref), ...(found && { images: found.images, external_urls: { spotify: found.url } }) };
-      albums.set(album.id, resolved);
-    }
-    return { ...item, track: { ...item.track, album: resolved, artists: item.track.artists.map(ref) } };
-  });
-  return { artists: base.artists.map(artist => artistById.get(artist.id)!), tracks };
-}
-
 let baseCatalog: DemoCatalog | null = null;
-const catalogsByArtwork = new WeakMap<Artwork, DemoCatalog>();
 
-function getCatalog(artwork?: Artwork | null): DemoCatalog {
+function getCatalog(): DemoCatalog {
   baseCatalog ??= buildCatalog();
-  if (!artwork) return baseCatalog;
-  let catalog = catalogsByArtwork.get(artwork);
-  if (!catalog) {
-    catalog = applyArtwork(baseCatalog, artwork);
-    catalogsByArtwork.set(artwork, catalog);
-  }
-  return catalog;
+  return baseCatalog;
 }
 
 // ---------- Listening behavior ----------
@@ -310,8 +265,8 @@ function artistScores(range: TimeRange): number[] {
   return ARTIST_SEEDS.map(seed => seed.affinity[index] * (0.85 + rng() * 0.3));
 }
 
-function rankedTopArtists(range: TimeRange, artwork?: Artwork | null): SpotifyApi.ArtistObjectFull[] {
-  const { artists } = getCatalog(artwork);
+function rankedTopArtists(range: TimeRange): ListeningApi.ArtistObjectFull[] {
+  const { artists } = getCatalog();
   const scores = artistScores(range);
   return artists
     .map((artist, i) => ({ artist, score: scores[i] }))
@@ -319,8 +274,8 @@ function rankedTopArtists(range: TimeRange, artwork?: Artwork | null): SpotifyAp
     .map(({ artist }) => artist);
 }
 
-function rankedTopTracks(range: TimeRange, artwork?: Artwork | null): SpotifyApi.TrackObjectFull[] {
-  const { tracks } = getCatalog(artwork);
+function rankedTopTracks(range: TimeRange): ListeningApi.TrackObjectFull[] {
+  const { tracks } = getCatalog();
   const scores = artistScores(range);
   const rng = createRng(hashString(`tracks-${range}`));
   return tracks
@@ -333,8 +288,8 @@ function rankedTopTracks(range: TimeRange, artwork?: Artwork | null): SpotifyApi
  * A believable recently-played history: a few listening sessions over the last couple of days,
  * newest first, with favorite tracks on repeat.
  */
-function recentlyPlayed(limit: number, now: number, artwork?: Artwork | null): SpotifyApi.PlayHistoryObject[] {
-  const { tracks } = getCatalog(artwork);
+function recentlyPlayed(limit: number, now: number): ListeningApi.PlayHistoryObject[] {
+  const { tracks } = getCatalog();
   const rng = createRng(hashString('recently-played'));
   const scores = artistScores('short_term');
   const weights = tracks.map(item => (scores[item.artistIndex] * item.appeal) ** 2.2);
@@ -350,8 +305,8 @@ function recentlyPlayed(limit: number, now: number, artwork?: Artwork | null): S
 
   // Anchor to the current minute so repeated requests within a minute match exactly
   let cursor = Math.floor(now / 60000) * 60000 - 4 * 60000;
-  const plays: SpotifyApi.PlayHistoryObject[] = [];
-  let previous: SpotifyApi.TrackObjectFull | null = null;
+  const plays: ListeningApi.PlayHistoryObject[] = [];
+  let previous: ListeningApi.TrackObjectFull | null = null;
   while (plays.length < 50) {
     let track = pickTrack();
     if (track.id === previous?.id && rng() < 0.7) track = pickTrack();
@@ -374,20 +329,19 @@ function recentlyPlayed(limit: number, now: number, artwork?: Artwork | null): S
 }
 
 /**
- * Data source with the same contract as the live Spotify one, backed by the example catalog.
- * Pass the result of `getArtwork()` to use real artwork; without it, generated art is used.
+ * Data source with the same contract as the live ListenBrainz one, backed by the example catalog.
  */
-export function createDemoDataSource(now: number = Date.now(), artwork?: Artwork | null): ListeningDataSource {
+export function createDemoDataSource(now: number = Date.now()): ListeningDataSource {
   return {
-    getRecentlyPlayed: async limit => recentlyPlayed(limit, now, artwork),
-    getTopTracks: async (range, limit) => rankedTopTracks(range, artwork).slice(0, limit),
-    getTopArtists: async (range, limit) => rankedTopArtists(range, artwork).slice(0, limit),
+    getRecentlyPlayed: async limit => recentlyPlayed(limit, now),
+    getTopTracks: async (range, limit) => rankedTopTracks(range).slice(0, limit),
+    getTopArtists: async (range, limit) => rankedTopArtists(range).slice(0, limit),
     fetchArtistsByIds: async ids => {
       const wanted = new Set(ids);
-      return Object.fromEntries(getCatalog(artwork).artists.filter(a => wanted.has(a.id)).map(a => [a.id, a]));
+      return Object.fromEntries(getCatalog().artists.filter(a => wanted.has(a.id)).map(a => [a.id, a]));
     },
     // Example artists already have rich genres, so there is nothing to enrich
-    enhanceArtists: async artists => ({ artists, lastFmUnavailable: [] }),
+    enhanceArtists: async artists => artists,
   };
 }
 
@@ -399,8 +353,8 @@ export const DEMO_USER: UserProfile = {
   followers: { total: 42 },
 };
 
-export function getDemoNowPlaying(artwork?: Artwork | null): NowPlaying {
-  const track = rankedTopTracks('short_term', artwork)[0];
+export function getDemoNowPlaying(): NowPlaying {
+  const track = rankedTopTracks('short_term')[0];
   return {
     isPlaying: true,
     track: {
@@ -408,7 +362,7 @@ export function getDemoNowPlaying(artwork?: Artwork | null): NowPlaying {
       name: track.name,
       artist: track.artists.map(a => a.name).join(', '),
       image: track.album.images[0]?.url,
-      url: track.external_urls.spotify,
+      url: trackOutboundUrl(track),
     },
   };
 }

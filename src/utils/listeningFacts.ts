@@ -85,7 +85,7 @@ const REPLAY_FINDING = 3;
 const STREAK_FINDING = 5;
 const COVERAGE_LINE = 0.8;
 
-function releaseYear(track: SpotifyApi.TrackObjectFull): number | null {
+function releaseYear(track: ListeningApi.TrackObjectFull): number | null {
   const raw = track.album?.release_date;
   if (!raw || raw.length < 4) return null;
   const year = parseInt(raw.slice(0, 4), 10);
@@ -546,7 +546,7 @@ export function buildFindings(stats: Stats): Finding[] {
       title: 'Deep cut',
       fact: `“${lowest.track.name}” at popularity ${popularity}`,
       detail: hit
-        ? `Under ${DEEP_CUT} on Spotify’s 0–100 scale.`
+        ? `Under ${DEEP_CUT} on the 0–100 popularity scale.`
         : `The lowest song here is ${popularity}. A deep cut is under ${DEEP_CUT}.`,
       count: popularity,
       name: lowest.track.name,

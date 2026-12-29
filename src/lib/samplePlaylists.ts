@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { calculateTopGenres } from '@/lib/spotify';
+import { calculateTopGenres } from '@/lib/listeningStats';
 import { computeStats, type ListeningDataSource } from '@/lib/statsPipeline';
 import type { Stats } from '@/types';
 
@@ -127,13 +127,13 @@ export function listSamplePlaylists(): { fetchedAt: string; playlists: SamplePla
   return { fetchedAt: data.fetchedAt, playlists };
 }
 
-function releasePrecision(release: string): SpotifyApi.AlbumObjectSimplified['release_date_precision'] {
+function releasePrecision(release: string): ListeningApi.AlbumObjectSimplified['release_date_precision'] {
   if (release.length >= 10) return 'day';
   if (release.length >= 7) return 'month';
   return 'year';
 }
 
-function artistObject(id: string, artist: CorpusArtist): SpotifyApi.ArtistObjectFull {
+function artistObject(id: string, artist: CorpusArtist): ListeningApi.ArtistObjectFull {
   return {
     id,
     name: artist.name,
@@ -148,8 +148,8 @@ function artistObject(id: string, artist: CorpusArtist): SpotifyApi.ArtistObject
   };
 }
 
-function trackObject(track: CorpusTrack, artists: SpotifyApi.ArtistObjectFull[]): SpotifyApi.TrackObjectFull {
-  const refs: SpotifyApi.ArtistObjectSimplified[] = artists.map(artist => ({
+function trackObject(track: CorpusTrack, artists: ListeningApi.ArtistObjectFull[]): ListeningApi.TrackObjectFull {
+  const refs: ListeningApi.ArtistObjectSimplified[] = artists.map(artist => ({
     id: artist.id,
     name: artist.name,
     type: 'artist',
@@ -197,7 +197,7 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
   const playlist = data.playlists.find(item => item.id === id);
   if (!playlist) return null;
 
-  const artistsById: Record<string, SpotifyApi.ArtistObjectFull> = {};
+  const artistsById: Record<string, ListeningApi.ArtistObjectFull> = {};
   for (const track of playlist.tracks) {
     for (const artistId of track.artistIds) {
       if (artistsById[artistId] || !data.artists[artistId]) continue;
@@ -216,13 +216,13 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
     getTopTracks: async () => [],
     getTopArtists: async () => [],
     fetchArtistsByIds: async (artistIds) => {
-      const found: Record<string, SpotifyApi.ArtistObjectFull> = {};
+      const found: Record<string, ListeningApi.ArtistObjectFull> = {};
       for (const artistId of artistIds) {
         if (artistsById[artistId]) found[artistId] = artistsById[artistId];
       }
       return found;
     },
-    enhanceArtists: async (artists) => ({ artists, lastFmUnavailable: [] }),
+    enhanceArtists: async (artists) => artists,
   };
 
   const stats = await computeStats(source, {
@@ -236,7 +236,6 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
       tracks,
     },
     includeDebug: true,
-    debugLastFmStatus: 'disabled',
   });
 
   stats.topArtists = stats.artists.map(({ artist, playCount }) => ({ ...artist, recentPlays: playCount }));

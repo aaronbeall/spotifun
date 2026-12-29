@@ -31,7 +31,7 @@ const listen: LbListen = {
 };
 
 describe('ListenBrainz mapping', () => {
-  it('maps Spotify-style time ranges onto ListenBrainz stats ranges', () => {
+  it('maps dashboard time ranges onto ListenBrainz stats ranges', () => {
     expect(statsRangeFor('short_term')).toBe('month');
     expect(statsRangeFor('medium_term')).toBe('half_yearly');
     expect(statsRangeFor('long_term')).toBe('all_time');

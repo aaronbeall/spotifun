@@ -20,7 +20,8 @@ export default function AboutPage() {
           built to make taste legible.
         </p>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
-          Spotify no longer gives a small app a public way to read everyone&apos;s listening. Last.fm now asks
+          Spotify no longer gives a small app a public way to read everyone&apos;s listening, which is a tidy way
+          to make a personal dashboard feel like a licensing exercise. Last.fm now asks
           the owner of an API key to pay for read access. ListenBrainz is the free listening log Spotifun uses
           instead. You can keep playing on Spotify. ListenBrainz records the plays, and Spotifun reads that record.
         </p>

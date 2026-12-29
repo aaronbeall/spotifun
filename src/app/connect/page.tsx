@@ -37,6 +37,7 @@ function ConnectContent() {
         <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight">Spotify to ListenBrainz to Spotifun</h1>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
           Spotifun reads a ListenBrainz history. Sign in with ListenBrainz and the profile opens on that account.
+          Spotify still has the songs. A small public app no longer gets an easy way to read them.
         </p>
 
         {error && (

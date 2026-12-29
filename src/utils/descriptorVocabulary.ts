@@ -2,7 +2,7 @@
  * Descriptor Vocabulary for Mood and Tag Scoring
  * 
  * This vocabulary maps mood descriptors (adjectives, tags) to VACRS scores.
- * Used for scoring Last.fm tags and other textual mood descriptors.
+ * Used for scoring MusicBrainz tags and other textual mood descriptors.
  * 
  * Separate from genre taxonomy to allow scoring non-genre tags like
  * "melancholic", "energetic", "complex", etc.

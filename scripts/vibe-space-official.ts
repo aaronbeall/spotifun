@@ -4,7 +4,7 @@
  * Writes scripts/vibe-space-official.json.
  */
 import fs from 'fs';
-import { calculateGenreStats } from '../src/lib/spotify';
+import { calculateGenreStats } from '../src/lib/listeningStats';
 import { findBestMatchingVibe } from '../src/utils/musicVibesAnalyzer';
 import { MUSIC_VIBES } from '../src/utils/musicVibes';
 import { calculateVACRSScoreDistance, calculateWeightedVACRSScoreWithCoverage } from '../src/utils/musicClassification';
@@ -94,9 +94,9 @@ export function classify(tracks: Track[], artists: Record<string, { genres?: str
       artists: track.artists,
       album: { release_date: track.release },
     },
-  })) as unknown as SpotifyApi.PlayHistoryObject[];
+  })) as unknown as ListeningApi.PlayHistoryObject[];
 
-  const artistMap = artists as Record<string, SpotifyApi.ArtistObjectFull>;
+  const artistMap = artists as Record<string, ListeningApi.ArtistObjectFull>;
   const genreStats = calculateGenreStats(plays, artistMap);
   const vibe = findBestMatchingVibe(genreStats);
   const ranked = MUSIC_VIBES
@@ -199,7 +199,7 @@ async function playlistTracks(access: string, id: string): Promise<{ name: strin
   const playlist = await spotify<{
     name: string;
     owner: { display_name: string };
-    tracks: { items: { track: SpotifyApi.TrackObjectFull | null }[] };
+    tracks: { items: { track: ListeningApi.TrackObjectFull | null }[] };
   }>(
     access,
     `/playlists/${id}?fields=name,owner.display_name,tracks.items(track(id,name,popularity,duration_ms,album.release_date,artists(id,name)))`,
@@ -207,7 +207,7 @@ async function playlistTracks(access: string, id: string): Promise<{ name: strin
   if (!playlist) return null;
   const tracks = playlist.tracks.items
     .map(item => item.track)
-    .filter((track): track is SpotifyApi.TrackObjectFull => !!track?.id)
+    .filter((track): track is ListeningApi.TrackObjectFull => !!track?.id)
     .slice(0, TOP_N)
     .map(track => ({
       id: track.id,
@@ -369,7 +369,7 @@ async function main() {
   const loyal = [...byArtist.entries()].sort((left, right) => right[1].length - left[1].length)[0];
   if (loyal && loyal[1].length >= 4) {
     const artistId = loyal[0];
-    const top = await spotify<{ tracks: SpotifyApi.TrackObjectFull[] }>(access, `/artists/${artistId}/top-tracks?market=US`);
+    const top = await spotify<{ tracks: ListeningApi.TrackObjectFull[] }>(access, `/artists/${artistId}/top-tracks?market=US`);
     const tracks: Track[] = (top?.tracks ?? []).slice(0, 10).map(track => ({
       id: track.id,
       name: track.name,

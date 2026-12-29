@@ -2,6 +2,7 @@
 
 import type { Stats } from '@/types';
 import { cn, getGenreColorClass } from '@/utils';
+import { artistOutboundUrl } from '@/lib/outboundLinks';
 
 /** Two drifting rows: top artists (photos) and top tracks (album covers), plus genre chips */
 export function OnRepeat({ stats }: { stats: Stats }) {
@@ -20,7 +21,7 @@ export function OnRepeat({ stats }: { stats: Stats }) {
           {[...artists, ...artists].map((artist, i) => (
             <a
               key={`${artist.id}-${i}`}
-              href={artist.external_urls?.spotify}
+              href={artistOutboundUrl(artist)}
               target="_blank"
               rel="noopener noreferrer"
               aria-hidden={i >= artists.length}

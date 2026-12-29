@@ -8,7 +8,7 @@ const CLICKABLE = 'button, [role="button"], [role="switch"], [role="menuitem"], 
 /**
  * The label GA sees. An explicit data-analytics-label wins. Inside a
  * data-analytics-redact container (lists of playlists, genres and the like)
- * the visible text is Spotify content, so only the container's own label goes.
+ * the visible text is listening content, so only the container's own label goes.
  */
 function controlLabel(control: Element): string {
   const explicit = control.getAttribute('data-analytics-label');

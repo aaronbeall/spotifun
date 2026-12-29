@@ -1,8 +1,8 @@
-# Unit Tests for spotify.ts
+# Unit Tests for listeningStats.ts
 
 ## Test Coverage Needed
 
-The following functions in `src/lib/spotify.ts` should have unit tests:
+The following functions in `src/lib/listeningStats.ts` should have unit tests:
 
 ### 1. `calculateTopTracksStats(topTracks, artistsById)`
 - **Test**: Rank-based weight calculation using exponential decay formula (`Math.pow(0.95, index) * 100`)
@@ -87,9 +87,9 @@ To implement these tests, the project needs:
 ## Example Test Structure
 
 ```typescript
-// src/lib/__tests__/spotify.test.ts
+// src/lib/listeningStats.test.ts
 import { describe, it, expect } from 'vitest';
-import { calculateTopTracksStats } from '../spotify';
+import { calculateTopTracksStats } from './listeningStats';
 
 describe('calculateTopTracksStats', () => {
   it('applies exponential decay weights', () => {

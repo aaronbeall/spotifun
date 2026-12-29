@@ -51,12 +51,13 @@ src/
 │   └── page.tsx           # Landing page
 ├── components/            # React components
 │   └── features/          # Feature-specific components
-│       ├── FunStats.tsx   # Spotify Wrapped-style cards
+│       ├── FunStats.tsx   # Listening-story cards
 │       ├── MusicProfile.tsx # Music personality profile
 │       ├── Achievements.tsx # Achievement system
-│       └── Rankings.tsx   # Global rankings
+│       └── Rankings.tsx   # Time-range comparison
 ├── lib/                   # Utility libraries
-│   └── spotify.ts         # Spotify API integration
+│   ├── listenbrainz.ts    # ListenBrainz API integration
+│   └── listeningStats.ts  # Stats calculations
 ├── types/                 # TypeScript definitions
 └── utils/                 # Helper functions
 ```
@@ -64,7 +65,7 @@ src/
 ## 🎯 Key Features Explained
 
 ### Analytics Engine
-- Processes Spotify play history data
+- Processes ListenBrainz play history data
 - Calculates comprehensive statistics
 - Supports multiple time ranges
 - Generates insights and patterns
@@ -116,15 +117,15 @@ The test suite covers core calculation logic:
 - **Popularity Analysis** (`src/utils/popularity.test.ts`) - Track popularity metrics, diversity scoring, and extremes
 - **VACRS Traits** (`src/utils/vacrs.test.ts`) - Music trait classification (Valence, Arousal, Complexity, Rawness, Social Presence)
 - **Genre Classification** (`src/utils/musicClassification.test.ts`) - Genre-to-VACRS mapping, weighted scoring, and distance calculations
-- **Stats Calculations** (`src/lib/spotify.test.ts`) - Track/artist/genre aggregation from play history
+- **Stats Calculations** (`src/lib/listeningStats.test.ts`) - Track/artist/genre aggregation from play history
 - **Persona Detection** (`src/utils/musicPersonas.test.ts`) - Music listening personality classification
 - **Diversity Metrics** (`src/utils/statsHelpers.test.ts`) - Genre/artist diversity and session statistics
 
-All tests use small hand-built fixtures and do not require network access or Spotify credentials.
+All tests use small hand-built fixtures and do not require network access or ListenBrainz credentials.
 
 ## 🔧 Technical Stack
 
-- **Frontend**: Next.js 15, React, TypeScript
+- **Frontend**: Next.js 16, React, TypeScript
 - **Styling**: Tailwind CSS with custom animations
 - **Charts**: Recharts for data visualization
 - **Icons**: Lucide React

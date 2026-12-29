@@ -1,22 +1,22 @@
 import {
   calculateTrackStats, calculateArtistStats, calculateGenreStats, calculateTopGenres,
   calculateTopTracksStats, calculateTopArtistsStats, countRecentPlays
-} from '@/lib/spotify';
-import type { LastFmEnhancedArtist, PlaylistCollection } from '@/lib/spotify';
+} from '@/lib/listeningStats';
+import type { PipelineArtist, PlaylistCollection } from '@/lib/listeningStats';
 import { Stats, TimeRange, DataMode, ArtistGenreDebugInfo, GenreTagDebugInfo, TopArtistItem, TopTrackItem, PlaylistAnalysis } from '@/types';
 import { genreFamilySpread } from '@/utils/improvedClassification';
 
 /**
- * Where the stats pipeline gets its raw listening data. The live implementation calls
- * the Spotify Web API; demo mode serves a made-up dataset with the same shapes.
+ * Where the stats pipeline gets its raw listening data. The live implementation
+ * reads ListenBrainz; demo mode serves a made-up dataset with the same shapes.
  */
 export interface ListeningDataSource {
-  getRecentlyPlayed(limit: number): Promise<SpotifyApi.PlayHistoryObject[]>;
-  getTopTracks(timeRange: TimeRange, limit: number): Promise<SpotifyApi.TrackObjectFull[]>;
-  getTopArtists(timeRange: TimeRange, limit: number): Promise<SpotifyApi.ArtistObjectFull[]>;
-  fetchArtistsByIds(artistIds: string[]): Promise<Record<string, SpotifyApi.ArtistObjectFull>>;
-  /** Merges extra genre tags (e.g. Last.fm) into artists. Returns artists plus names that couldn't be enriched. */
-  enhanceArtists(artists: LastFmEnhancedArtist[]): Promise<{ artists: LastFmEnhancedArtist[]; lastFmUnavailable: string[] }>;
+  getRecentlyPlayed(limit: number): Promise<ListeningApi.PlayHistoryObject[]>;
+  getTopTracks(timeRange: TimeRange, limit: number): Promise<ListeningApi.TrackObjectFull[]>;
+  getTopArtists(timeRange: TimeRange, limit: number): Promise<ListeningApi.ArtistObjectFull[]>;
+  fetchArtistsByIds(artistIds: string[]): Promise<Record<string, ListeningApi.ArtistObjectFull>>;
+  /** Fills in artist details such as genre tags. */
+  enhanceArtists(artists: PipelineArtist[]): Promise<PipelineArtist[]>;
 }
 
 export interface ComputeStatsOptions {
@@ -25,7 +25,6 @@ export interface ComputeStatsOptions {
   mode: DataMode;
   /** Attach the genre debug data used by the dev-only debug panel */
   includeDebug?: boolean;
-  debugLastFmStatus?: Stats['debugLastFmStatus'];
   /** Required when `mode` is `playlist`. Absent collections are analyzed as empty. */
   playlist?: PlaylistCollection | null;
 }
@@ -34,29 +33,21 @@ export interface ComputeStatsOptions {
 export async function computeStats(source: ListeningDataSource, options: ComputeStatsOptions): Promise<Stats> {
   const { timeRange, limit, mode } = options;
 
-  // Fetch initial data in parallel
   const [recentlyPlayed, topTracksRaw, topArtistsRaw] = await Promise.all([
     source.getRecentlyPlayed(limit),
     source.getTopTracks(timeRange, 50),
     source.getTopArtists(timeRange, 50)
   ]);
 
-  const lastFmUnavailable = new Set<string>();
-  const enhance = async (artists: SpotifyApi.ArtistObjectFull[]) => {
-    const result = await source.enhanceArtists(artists);
-    result.lastFmUnavailable.forEach(name => lastFmUnavailable.add(name));
-    return result.artists;
-  };
+  const enhance = async (artists: ListeningApi.ArtistObjectFull[]) => source.enhanceArtists(artists);
   const fetchEnhancedArtistsById = async (artistIds: string[]) => {
     const raw = await source.fetchArtistsByIds(artistIds);
     const enhanced = await enhance(Object.values(raw));
     return Object.fromEntries(enhanced.map(artist => [artist.id, artist]));
   };
 
-  // Enhance top artists for artists with thin genres
   const enhancedTopArtists = await enhance(topArtistsRaw);
 
-  // Recent plays come from the same recently-played window, never from rank.
   const recentPlays = countRecentPlays(recentlyPlayed);
   const topArtists: TopArtistItem[] = enhancedTopArtists.map(artist => ({
     ...artist,
@@ -71,7 +62,6 @@ export async function computeStats(source: ListeningDataSource, options: Compute
     };
   });
 
-  // Calculate top genres from top artists
   const topGenres = calculateTopGenres(topArtists);
 
   let trackStats, artistStats, genreStats, totalPlays, totalDuration, averagePopularity;
@@ -79,7 +69,6 @@ export async function computeStats(source: ListeningDataSource, options: Compute
 
   switch (mode) {
     case 'topTracks': {
-      // Top Tracks mode: Spotify's ranked list, each track counted once
       const artistIds = Array.from(new Set(
         topTracks.flatMap(track => track.artists.map(artist => artist.id))
       ));
@@ -97,7 +86,6 @@ export async function computeStats(source: ListeningDataSource, options: Compute
       break;
     }
     case 'topArtists': {
-      // Top Artists mode: Spotify's ranked artists, weighted by how many top tracks they are on
       const statsResult = calculateTopArtistsStats(topArtists, topTracks);
       trackStats = statsResult.trackStats;
       artistStats = statsResult.artistStats;
@@ -141,7 +129,6 @@ export async function computeStats(source: ListeningDataSource, options: Compute
     }
     case 'recent':
     default: {
-      // Recently Played mode: use actual play counts
       const artistIds = Array.from(new Set(
         recentlyPlayed.flatMap(item => item.track.artists.map(artist => artist.id))
       ));
@@ -166,11 +153,11 @@ export async function computeStats(source: ListeningDataSource, options: Compute
       uniqueTracks: trackStats.length,
       uniqueGenres: genreStats.length,
       totalDuration,
-      averageSessionLength: totalDuration / Math.max(totalPlays, 1) / 60000, // in minutes
+      averageSessionLength: totalDuration / Math.max(totalPlays, 1) / 60000,
       genreDiversity: genreFamilySpread(artistStats.map(artist => artist.genres)),
       artistDiversity: artistStats.length / Math.max(totalPlays, 1),
       averagePopularity,
-      genreCoverage: 0 // Will be computed below
+      genreCoverage: 0
     },
     recentlyPlayed,
     tracks: trackStats,
@@ -182,65 +169,39 @@ export async function computeStats(source: ListeningDataSource, options: Compute
     timeRange,
     mode,
     ...(playlistAnalysis ? { playlist: playlistAnalysis } : {}),
-    ...(lastFmUnavailable.size > 0 && { lastFmUnavailableCount: lastFmUnavailable.size })
   };
 
-  // Compute genre coverage using the improved classification system
-  // Import here to avoid circular dependencies
   const { calculateWeightedVACRSScoreWithCoverage } = await import('@/utils/musicClassification');
   const coverageResult = calculateWeightedVACRSScoreWithCoverage(genreStats);
   stats.overview.genreCoverage = coverageResult.coverage;
 
   const { unmatchedGenreNames } = await import('@/utils/improvedClassification');
-  const { isJunkTag } = await import('@/utils/lastfm');
-  const candidateNames = genreStats.map(genre => genre.genre);
-  for (const { artist } of artistStats) {
-    const tags = (artist as LastFmEnhancedArtist)._lastFmData?.rawTags ?? [];
-    for (const tag of tags) {
-      if (!isJunkTag(tag.name)) candidateNames.push(tag.name);
-    }
-  }
-  stats.unmatchedGenres = unmatchedGenreNames(candidateNames);
+  stats.unmatchedGenres = unmatchedGenreNames(genreStats.map(genre => genre.genre));
 
-  // Debug data, derived from what the pipeline above already fetched (no extra requests)
   if (options.includeDebug) {
     const { classifyGenresWithDetails } = await import('@/utils/musicClassification');
     const { explainGenreMatch } = await import('@/utils/improvedClassification');
-    const { isJunkTag } = await import('@/utils/lastfm');
-
-    stats.debugLastFmStatus = options.debugLastFmStatus;
+    const { isJunkTag } = await import('@/utils/junkTags');
 
     const debugData: ArtistGenreDebugInfo[] = artistStats.map(({ artist }) => {
-      const { genres = [], _spotifyGenres, _lastFmData: lastFmData } = artist as LastFmEnhancedArtist;
-      const spotifyGenres = _spotifyGenres ?? genres;
-      const spotifyGenresSet = new Set(spotifyGenres);
-      const lastFmTagsUsedSet = new Set(genres.filter(genre => !spotifyGenresSet.has(genre)));
-
+      const { genres = [], _sourceGenres } = artist as PipelineArtist;
+      const sourceGenres = _sourceGenres ?? genres;
       const classifications = classifyGenresWithDetails(genres);
 
-      const spotifyTags: GenreTagDebugInfo[] = spotifyGenres.map(tag => {
+      const tags: GenreTagDebugInfo[] = sourceGenres.map(tag => {
         const explanation = explainGenreMatch(tag);
         return {
           tag,
-          source: 'spotify',
+          source: 'musicbrainz',
           ...explanation,
+          filteredAsJunk: isJunkTag(tag),
           usedInScoring: explanation.scoresFrom !== null
         };
       });
 
-      const lastFmTags: GenreTagDebugInfo[] = (lastFmData?.rawTags ?? []).map(({ name, count }) => ({
-        tag: name,
-        source: 'lastfm',
-        ...explainGenreMatch(name),
-        weight: count,
-        filteredAsJunk: isJunkTag(name),
-        usedInScoring: lastFmTagsUsedSet.has(name)
-      }));
-
       return {
         artistName: artist.name,
-        hasLastFmData: lastFmData !== undefined,
-        tags: [...spotifyTags, ...lastFmTags],
+        tags,
         vacrsScores: classifications.scores,
         coverage: classifications.coverage
       };
@@ -251,13 +212,13 @@ export async function computeStats(source: ListeningDataSource, options: Compute
   return stats;
 }
 
-/** Drops server-only fields (e.g. `_lastFmData`, `_spotifyGenres`) from the response */
+/** Drops server-only fields (e.g. `_sourceGenres`) from the response */
 export const stripInternalFields = (key: string, value: unknown) => key.startsWith('_') ? undefined : value;
 
 /** Reads and clamps the stats query params shared by the live and demo endpoints. */
 export function parseStatsParams(searchParams: URLSearchParams) {
   const timeRange = (searchParams.get('timeRange') as TimeRange) || 'medium_term';
-  const limit = Math.min(50, Math.max(5, parseInt(searchParams.get('limit') || '50', 10))); // Ensure limit is between 5 and 50
+  const limit = Math.min(50, Math.max(5, parseInt(searchParams.get('limit') || '50', 10)));
   const mode = (searchParams.get('mode') as DataMode) || 'recent';
   return { timeRange, limit, mode };
 }

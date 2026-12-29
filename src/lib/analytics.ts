@@ -87,6 +87,6 @@ export function trackShare(stage: 'open' | 'shared' | 'saved' | 'failed', card: 
 }
 
 /** Someone followed a link out to ListenBrainz or MusicBrainz. Only the kind of thing, never which one. */
-export function trackSpotifyOpen(kind: 'artist' | 'track' | 'genre' | 'album' | 'playlist') {
-  trackEvent('spotify_open', { kind });
+export function trackOutboundOpen(kind: 'artist' | 'track' | 'genre' | 'album' | 'playlist') {
+  trackEvent('outbound_open', { kind });
 }

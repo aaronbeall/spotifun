@@ -13,6 +13,8 @@ import { noteApiCall } from '@/lib/records/observe';
 
 interface RankingsProps {
   stats: Stats;
+  /** Example profile reads the demo eras endpoint. */
+  demo?: boolean;
 }
 
 const ERA_COLOR: Record<EraSnapshot['timeRange'], string> = {
@@ -69,14 +71,14 @@ function clampPercent(value: number): string {
   return `${Math.min(100, Math.max(0, value * 100))}%`;
 }
 
-export default function Rankings({ stats }: RankingsProps) {
+export default function Rankings({ stats, demo = false }: RankingsProps) {
   const current = useMemo(() => currentViewSnapshot(stats), [stats]);
   const [eras, setEras] = useState<EraSnapshot[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/stats/eras')
+    fetch(demo ? '/api/demo/stats/eras' : '/api/stats/eras')
       .then(response => {
         if (response.ok) noteApiCall('eras', true);
         if (!response.ok) throw new Error('eras failed');
@@ -91,7 +93,7 @@ export default function Rankings({ stats }: RankingsProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [demo]);
 
   const shift = eras ? readShift(current, eras, stats) : null;
 
@@ -104,12 +106,12 @@ export default function Rankings({ stats }: RankingsProps) {
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-gray-400">
           The diamond is the source selected above. The dots are your top tracks and top artists in each
-          Spotify period, without Last.fm.
+          time range.
         </p>
       </div>
 
       {failed && (
-        <p className="text-sm text-gray-400">Spotify didn&apos;t return the other time ranges.</p>
+        <p className="text-sm text-gray-400">The other time ranges could not be loaded.</p>
       )}
 
       {!failed && !eras && (
@@ -121,7 +123,7 @@ export default function Rankings({ stats }: RankingsProps) {
       )}
 
       {eras && !shift && (
-        <p className="text-sm text-gray-400">Spotify has no top artists or tracks for these periods yet.</p>
+        <p className="text-sm text-gray-400">ListenBrainz has no top artists or tracks for these periods yet.</p>
       )}
 
       {shift && eras && (

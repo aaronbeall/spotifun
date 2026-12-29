@@ -22,11 +22,6 @@ const config: Config = {
           700: '#15803d',
           800: '#166534',
           900: '#14532d',
-        },
-        spotify: {
-          green: '#1db954',
-          dark: '#191414',
-          light: '#1ed760',
         }
       },
       animation: {

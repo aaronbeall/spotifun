@@ -2,7 +2,7 @@
  * Genre Taxonomy Validation Script
  * 
  * Validates the genre taxonomy structure and tests classification accuracy
- * on real Spotify genre strings.
+ * on real genre strings.
  */
 
 import { GENRE_TAXONOMY } from './genreTaxonomy';
@@ -118,7 +118,7 @@ export function validateTaxonomy(): ValidationError[] {
 }
 
 /**
- * Test cases - real Spotify genre strings
+ * Test cases - real genre strings
  */
 export const TEST_GENRES = [
   // Should classify well
