@@ -16,6 +16,7 @@ import { SectionShareButton } from '../SectionShareButton';
 import { ShareModal } from '../ShareModal';
 import type { ShareContent } from '../ShareCardTemplate';
 import { PersonaPresentation, UnlockBadge } from './PersonaCard';
+import { ArtworkImg } from '@/components/ArtworkImg';
 
 const VIBE_TRAITS: Array<{ key: keyof VACRSScore; label: string }> = [
   { key: 'valence', label: 'Mood' },
@@ -279,7 +280,7 @@ function SharePortrait({ src, glow }: { src: string; glow: string }) {
       className="h-48 w-48 overflow-hidden rounded-full border-4 border-white/10"
       style={{ boxShadow: `0 0 60px ${glow}50` }}
     >
-      <img src={src} alt="" className="h-full w-full object-cover" />
+      <ArtworkImg src={src} alt="" className="h-full w-full object-cover" />
     </div>
   );
 }
@@ -288,7 +289,7 @@ function ShareMosaic({ items }: { items: Array<{ src: string; round: boolean }> 
   return (
     <div className="flex max-w-[28rem] flex-wrap justify-center gap-2">
       {items.slice(0, 18).map((item, index) => (
-        <img
+        <ArtworkImg
           key={`${item.src}-${index}`}
           src={item.src}
           alt=""

@@ -24,10 +24,13 @@ describe('artwork helpers', () => {
     expect(isPlaceholderImage(fallbackImage('x'))).toBe(true);
   });
 
-  it('uses a detailed artist or track fallback and keeps funky genre shapes', () => {
+  it('uses an artist, track, or genre placeholder', () => {
     expect(fallbackArtForSeed('artist:1:Beach House')).toBe(fallbackArtistArt('artist:1:Beach House'));
     expect(fallbackArtForSeed('track:1:Space Song')).toBe(fallbackTrackArt('track:1:Space Song'));
     expect(fallbackArtForSeed('genre:dream pop')).toBe(fallbackArt('genre:dream pop'));
+    expect(fallbackArtistArt('artist:1:Beach House')).toContain('/placeholders/artist.jpg');
+    expect(fallbackTrackArt('track:1:Space Song')).toContain('/placeholders/track.jpg');
+    expect(fallbackArt('genre:dream pop')).toMatch(/^data:image\/svg\+xml/);
     expect(fallbackArtistArt('artist:1:Beach House')).not.toBe(fallbackArt('artist:1:Beach House'));
     expect(fallbackTrackArt('track:1:Space Song')).not.toBe(fallbackArtistArt('track:1:Space Song'));
   });

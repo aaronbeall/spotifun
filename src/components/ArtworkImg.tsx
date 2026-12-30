@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fallbackArtForSeed } from '@/lib/fallbackArt';
+import { fallbackArtForSeed, isPlaceholderUrl, seedFromPlaceholderUrl } from '@/lib/fallbackArt';
 
 interface ArtworkImgProps {
   src?: string | null;
@@ -11,11 +11,12 @@ interface ArtworkImgProps {
   className?: string;
 }
 
-/** Cover or photo that swaps to generated art if the remote image is missing or fails. */
+/** Cover or photo that swaps to placeholder art if the remote image is missing or fails. */
 export function ArtworkImg({ src, alt, seed, title, className }: ArtworkImgProps) {
   const [failed, setFailed] = useState(false);
-  const fallback = fallbackArtForSeed(seed || alt || 'artwork');
-  const url = !src || failed ? fallback : src;
+  const resolvedSeed = seed || seedFromPlaceholderUrl(src) || alt || 'artwork';
+  const showPlaceholder = !src || failed || isPlaceholderUrl(src);
+  const url = showPlaceholder ? fallbackArtForSeed(resolvedSeed) : src;
 
   useEffect(() => {
     setFailed(false);

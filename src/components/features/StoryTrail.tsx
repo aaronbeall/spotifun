@@ -1,4 +1,5 @@
 import { RarityBadge } from '@/components/RarityBadge';
+import { ArtworkImg } from '@/components/ArtworkImg';
 
 export interface StoryNode {
   id: string;
@@ -140,7 +141,7 @@ function HourHeat({ plays, peak, className }: { plays: number[]; peak: number; c
 }
 
 function Cover({ src, className }: { src: string; className?: string }) {
-  return <img src={src} alt="" className={`object-cover ring-1 ring-white/15 ${className ?? ''}`} />;
+  return <ArtworkImg src={src} alt="" className={`object-cover ring-1 ring-white/15 ${className ?? ''}`} />;
 }
 
 function thumbs(node: StoryNode): string[] {

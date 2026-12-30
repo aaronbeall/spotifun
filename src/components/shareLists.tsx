@@ -6,6 +6,7 @@ import { darkenHex } from '@/utils/color';
 import { BadgeMark, badgeArt } from './features/BadgeMedal';
 import { StoryTrail, type StoryNode } from './features/StoryTrail';
 import { RankMark } from './RankMark';
+import { ArtworkImg } from './ArtworkImg';
 import { UnlockBadge } from './features/PersonaCard';
 import type { ShareContent } from './ShareCardTemplate';
 
@@ -39,7 +40,7 @@ function PodiumFace({ item, rank, round }: { item: RankedShareItem; rank: 1 | 2 
               : `h-24 w-24 border border-white/25 ${round ? 'rounded-full' : 'rounded-2xl'}`
           }`}
         >
-          {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
+          {item.image && <ArtworkImg src={item.image} alt="" className="h-full w-full object-cover" />}
         </div>
         <span className="absolute -right-1 -bottom-1">
           <RankMark rank={rank} size={lead ? 'lg' : 'md'} />
@@ -77,7 +78,7 @@ function RankedShareGrid({ items, round = false }: { items: RankedShareItem[]; r
                 <div
                   className={`h-14 w-14 overflow-hidden border border-white/15 bg-white/10 ${round ? 'rounded-full' : 'rounded-xl'}`}
                 >
-                  {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
+                  {item.image && <ArtworkImg src={item.image} alt="" className="h-full w-full object-cover" />}
                 </div>
               </div>
               <p className="mt-2 line-clamp-2 text-center text-[10px] leading-tight text-white/60">{item.name}</p>

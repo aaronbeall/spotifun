@@ -53,12 +53,12 @@ describe('demo data', () => {
     const source = createDemoDataSource(NOW);
     const artists = await source.getTopArtists('long_term', 50);
     const beachHouse = artists.find(a => a.name === 'Beach House')!;
-    expect(beachHouse.images[0].url).toMatch(/^data:image\/svg/);
+    expect(beachHouse.images[0].url).toContain('/placeholders/artist.jpg');
     expect(beachHouse.external_urls.spotify).toBe('https://musicbrainz.org/search?query=Beach%20House&type=artist');
 
     const tracks = await source.getTopTracks('long_term', 50);
     const spaceSong = tracks.find(t => t.name === 'Space Song')!;
-    expect(spaceSong.album.images[0].url).toMatch(/^data:image\/svg/);
+    expect(spaceSong.album.images[0].url).toContain('/placeholders/track.jpg');
     expect(spaceSong.external_urls.spotify).toContain('musicbrainz.org/search');
   });
 });

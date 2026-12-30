@@ -6,7 +6,7 @@
  * generated placeholder art.
  */
 
-import { FALLBACK_CREDIT, fallbackArtForSeed } from '@/lib/fallbackArt';
+import { FALLBACK_CREDIT, fallbackArtForSeed, isPlaceholderUrl } from '@/lib/fallbackArt';
 import type { Stats } from '@/types';
 
 const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
@@ -94,7 +94,7 @@ export function fallbackImage(seed: string): ArtworkImage {
 export function isPlaceholderImage(image?: ListeningApi.ImageObject | null): boolean {
   if (!image?.url) return true;
   const extra = image as ArtworkImage;
-  return extra.source === 'Spotifun' || image.url.startsWith('data:image/svg');
+  return extra.source === 'Spotifun' || isPlaceholderUrl(image.url);
 }
 
 export function isRelatedImage(image?: ListeningApi.ImageObject | null): boolean {
@@ -578,7 +578,7 @@ function statsTracks(stats: Stats): ListeningApi.TrackObjectFull[] {
 }
 
 function genreHasPhoto(image?: string): boolean {
-  return Boolean(image) && !image!.startsWith('data:image/svg');
+  return Boolean(image) && !isPlaceholderUrl(image);
 }
 
 function genreHasOwnPhoto(item: { image?: string; imageCredit?: string; relatedArtwork?: boolean }): boolean {

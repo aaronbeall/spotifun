@@ -36,13 +36,13 @@ function sampleStats(): Stats {
       duration_ms: 1,
       popularity: 1,
       artists: [{ id: 'artist-1', name: 'Beach House' }],
-      album: { id: 'album-1', name: 'Depression Cherry', images: [fallbackImage('track')] },
+      album: { id: 'album-1', name: 'Depression Cherry', images: [fallbackImage('track:track-1:Space Song')] },
     } as Stats['topTracks'][number]],
     topArtists: [{
       id: 'artist-1',
       name: 'Beach House',
       genres: ['indie pop'],
-      images: [fallbackImage('artist')],
+      images: [fallbackImage('artist:artist-1:Beach House')],
     } as Stats['topArtists'][number]],
     topGenres: [{ genre: 'indie pop', count: 1 }],
     timeRange: 'medium_term',
@@ -115,7 +115,7 @@ describe('artwork cache', () => {
     rememberStatsArtwork(filled);
 
     const painted = applyCachedArtwork(sampleStats());
-    expect(painted.topArtists[0]?.images[0]?.url).toMatch(/^data:image\/svg/);
+    expect(painted.topArtists[0]?.images[0]?.url).toContain('/placeholders/artist.jpg');
     expect(painted.topGenres[0]?.image).toBeUndefined();
   });
 });
