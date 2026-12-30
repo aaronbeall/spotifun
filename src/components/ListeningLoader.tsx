@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Award, ChevronDown, Sparkles, User } from 'lucide-react';
 import type { UserProfile } from '@/types';
+import { SITE_WORDMARK } from '@/lib/site';
 
 type Harmonic = {
   amp: number;
@@ -462,7 +463,7 @@ export function ListeningLoader({ demo = false }: { demo?: boolean }) {
                 />
               </div>
               <span className="hidden sm:inline text-2xl font-black tracking-tight text-violet-300">
-                MuseVibe
+                {SITE_WORDMARK}
               </span>
             </Link>
             <div className="flex-1" />

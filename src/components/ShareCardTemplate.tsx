@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { SITE_DOMAIN, SITE_WORDMARK } from '@/lib/site';
 import { RarityBadge } from './RarityBadge';
 
 export interface ShareContent {
@@ -54,7 +55,7 @@ export function ShareCardTemplate({ content }: ShareCardTemplateProps) {
         <div className="flex items-center gap-2.5">
           <img src="/musevibe-logo.png" alt="" className="w-8 h-8 object-contain" />
           <span className="text-xl font-black tracking-tight text-violet-300">
-            MuseVibe
+            {SITE_WORDMARK}
           </span>
         </div>
         <span className="text-xs font-medium text-white/30">
@@ -108,8 +109,8 @@ export function ShareCardTemplate({ content }: ShareCardTemplateProps) {
       {/* Footer */}
       <div className={`relative z-10 mt-auto border-t border-white/10 px-10 text-center ${showTitle ? 'py-8' : 'py-5'}`}>
         <span className="text-sm text-white/40">
-          Discover your own music story on{' '}
-          <span className="font-bold text-violet-300">MuseVibe</span>
+          Discover your own music story at{' '}
+          <span className="font-bold text-violet-200">{SITE_DOMAIN}</span>
         </span>
       </div>
     </div>

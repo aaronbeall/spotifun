@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { trackShare } from '@/lib/analytics';
+import { SITE_BRAND_URL, SITE_WORDMARK } from '@/lib/site';
 import { X } from 'lucide-react';
 import { ShareCardTemplate, ShareContent } from './ShareCardTemplate';
 import { ShareCardButton } from './ShareCardButton';
@@ -46,8 +47,8 @@ export function ShareModal({ content, onClose }: ShareModalProps) {
           <ShareCardButton
             targetRef={cardRef}
             filename={filename}
-            title={`My ${content.eyebrow} — MuseVibe`}
-            text={`Check out my ${content.title} on MuseVibe!`}
+            title={`My ${content.eyebrow} — ${SITE_WORDMARK}`}
+            text={`Check out my ${content.title} on MuseVibe! Discover yours at ${SITE_BRAND_URL}`}
             className="!bg-white/10 !border-white/20"
             onResult={result => trackShare(result, content.eyebrow)}
           />

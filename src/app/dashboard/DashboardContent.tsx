@@ -7,6 +7,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Mail, Medal, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
 import { formatDuration, formatNumber, getGenreColorMap, getGenreColorClass } from '@/utils';
 import Image from 'next/image';
+import { SITE_WORDMARK } from '@/lib/site';
 import FunStats from '@/components/features/FunStats';
 import TimeRangeToggle from '@/components/TimeRangeToggle';
 import Rankings from '@/components/features/Rankings';
@@ -543,7 +544,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                 />
               </div>
               <span className="hidden sm:inline text-2xl font-black tracking-tight text-violet-300">
-                MuseVibe
+                {SITE_WORDMARK}
               </span>
             </Link>
 

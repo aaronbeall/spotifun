@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { SITE_WORDMARK } from '@/lib/site';
 
 const NAV = [
   { href: '/', label: 'Home' },
@@ -18,7 +19,7 @@ export default function AboutLayout({ children }: { children: React.ReactNode })
               <Image src="/musevibe-logo.png" alt="" fill className="object-contain" sizes="32px" />
             </span>
             <span className="text-xl font-black tracking-tight text-violet-300">
-              MuseVibe
+              {SITE_WORDMARK}
             </span>
           </Link>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

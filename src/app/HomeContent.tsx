@@ -12,6 +12,7 @@ import { applyArtworkFallbacks } from '@/lib/artwork';
 import { applyHomepageArtwork } from '@/lib/demo/homepageArtwork';
 import type { Stats } from '@/types';
 import { cn } from '@/utils';
+import { SITE_WORDMARK } from '@/lib/site';
 
 // The showcase renders the real dashboard components, which pull in d3 and friends.
 // Load them after the hero so the first paint stays light.
@@ -149,7 +150,7 @@ export default function HomeContent() {
         <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
             <Image src="/musevibe-logo.png" alt="" width={40} height={40} className="h-10 w-10" />
-            <span className="text-2xl font-black tracking-tight text-violet-300">MuseVibe</span>
+            <span className="text-2xl font-black tracking-tight text-violet-300">{SITE_WORDMARK}</span>
           </Link>
           <Link href="/example" className="hidden shrink-0 rounded-full px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-white sm:inline-flex">
             Peek at Sam&apos;s profile
