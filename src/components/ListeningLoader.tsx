@@ -22,11 +22,23 @@ type Guide = {
   harmonics: Harmonic[];
 };
 
+type PointerField = {
+  x: number;
+  y: number;
+  strength: number;
+};
+
 const VIEW_W = 1000;
 const VIEW_H = 440;
 const STEPS = 110;
 const BLEND_STEPS = 12;
 const PAD = 28;
+const REPEL_RADIUS = 680;
+const REPEL_PUSH = 15;
+const SPRING_STIFFNESS = 0.28;
+const SPRING_DAMPING = 0.62;
+const POINT_COUNT = STEPS + 1;
+const SPRING_STRIDE = 4;
 
 const GUIDES: Guide[] = [
   {
@@ -105,18 +117,79 @@ function guideY(guide: Guide, x: number, time: number) {
   return Math.min(VIEW_H - PAD, Math.max(PAD, y));
 }
 
-function wirePath(index: number, time: number) {
+function repelPoint(x: number, y: number, pointer: PointerField) {
+  const dx = x - pointer.x;
+  const dy = y - pointer.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist >= REPEL_RADIUS) return { x, y };
+  const t = dist / REPEL_RADIUS;
+  // Cosine ease: full strength at the pointer, then a long fade to zero at the rim.
+  const falloff = 0.5 + 0.5 * Math.cos(Math.PI * t);
+  const push = falloff * REPEL_PUSH * pointer.strength;
+  if (dist < 0.001) return { x, y: y + push };
+  return {
+    x: x + (dx / dist) * push,
+    y: y + (dy / dist) * push,
+  };
+}
+
+function restPoint(index: number, step: number, time: number) {
   const span = GUIDES.length - 1;
   const scaled = (index / (WIRE_COUNT - 1)) * span;
   const guideIndex = Math.min(span - 1, Math.floor(scaled));
   const t = scaled - guideIndex;
-  const from = GUIDES[guideIndex];
-  const to = GUIDES[guideIndex + 1];
+  const x = (step / STEPS) * VIEW_W;
+  const y = guideY(GUIDES[guideIndex], x, time) * (1 - t) + guideY(GUIDES[guideIndex + 1], x, time) * t;
+  return { x, y };
+}
+
+function wirePath(index: number, time: number, pointer?: PointerField | null) {
   const points: string[] = [];
 
   for (let i = 0; i <= STEPS; i += 1) {
-    const x = (i / STEPS) * VIEW_W;
-    const y = guideY(from, x, time) * (1 - t) + guideY(to, x, time) * t;
+    let { x, y } = restPoint(index, i, time);
+    if (pointer && pointer.strength > 0.01) {
+      const next = repelPoint(x, y, pointer);
+      x = next.x;
+      y = next.y;
+    }
+    points.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`);
+  }
+
+  return points.join(' ');
+}
+
+function sprungWirePath(index: number, time: number, pointer: PointerField, springs: Float32Array) {
+  const points: string[] = [];
+
+  for (let i = 0; i <= STEPS; i += 1) {
+    const rest = restPoint(index, i, time);
+    let targetX = 0;
+    let targetY = 0;
+    if (pointer.strength > 0.01) {
+      const pushed = repelPoint(rest.x, rest.y, pointer);
+      targetX = pushed.x - rest.x;
+      targetY = pushed.y - rest.y;
+    }
+
+    const base = (index * POINT_COUNT + i) * SPRING_STRIDE;
+    let ox = springs[base];
+    let oy = springs[base + 1];
+    let vx = springs[base + 2];
+    let vy = springs[base + 3];
+    vx += (targetX - ox) * SPRING_STIFFNESS;
+    vy += (targetY - oy) * SPRING_STIFFNESS;
+    vx *= SPRING_DAMPING;
+    vy *= SPRING_DAMPING;
+    ox += vx;
+    oy += vy;
+    springs[base] = ox;
+    springs[base + 1] = oy;
+    springs[base + 2] = vx;
+    springs[base + 3] = vy;
+
+    const x = rest.x + ox;
+    const y = rest.y + oy;
     points.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`);
   }
 
@@ -145,6 +218,73 @@ function wireColor(index: number) {
 const STILL_PATHS = Array.from({ length: WIRE_COUNT }, (_, index) => wirePath(index, 0));
 const WIRE_COLORS = Array.from({ length: WIRE_COUNT }, (_, index) => wireColor(index));
 
+type StringVoice = {
+  stop: (when: number) => void;
+};
+
+/** Quiet bowed-string pad: detuned triangles through a low-pass, with slow vibrato. */
+function startStringPad(audio: AudioContext): StringVoice {
+  const now = audio.currentTime;
+  const master = audio.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.038, now + 1.15);
+  master.connect(audio.destination);
+
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1180, now);
+  filter.Q.setValueAtTime(0.65, now);
+  filter.connect(master);
+
+  const voices = [
+    { freq: 146.83, gain: 0.22, detune: -6 },
+    { freq: 220.0, gain: 0.18, detune: 5 },
+    { freq: 293.66, gain: 0.12, detune: -4 },
+    { freq: 349.23, gain: 0.09, detune: 7 },
+    { freq: 440.0, gain: 0.06, detune: -3 },
+  ];
+
+  const oscillators: OscillatorNode[] = [];
+  voices.forEach((voice, index) => {
+    const osc = audio.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(voice.freq, now);
+    osc.detune.setValueAtTime(voice.detune, now);
+
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(voice.gain, now);
+
+    const lfo = audio.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(3.6 + index * 0.35, now);
+    const lfoGain = audio.createGain();
+    lfoGain.gain.setValueAtTime(4.2, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.detune);
+
+    osc.connect(gain);
+    gain.connect(filter);
+    osc.start(now);
+    lfo.start(now);
+    oscillators.push(osc, lfo);
+  });
+
+  return {
+    stop(when: number) {
+      master.gain.cancelScheduledValues(when);
+      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), when);
+      master.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+      for (const osc of oscillators) {
+        try {
+          osc.stop(when + 0.26);
+        } catch {
+          // Already stopped.
+        }
+      }
+    },
+  };
+}
+
 /**
  * Wait state for the dashboard, example profile, and stats load.
  * Uses the same header and content column as the loaded page.
@@ -152,36 +292,135 @@ const WIRE_COLORS = Array.from({ length: WIRE_COUNT }, (_, index) => wireColor(i
  */
 export function ListeningLoader({ demo = false }: { demo?: boolean }) {
   const pathRefs = useRef<Array<SVGPathElement | null>>([]);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const svg = svgRef.current;
     let frame = 0;
+    let audio: AudioContext | null = null;
+    let pad: StringVoice | null = null;
+    let soundWanted = false;
+    let disposed = false;
 
-    const paint = (time: number) => {
+    const pointer = {
+      targetX: VIEW_W / 2,
+      targetY: VIEW_H / 2,
+      x: VIEW_W / 2,
+      y: VIEW_H / 2,
+      targetStrength: 0,
+      strength: 0,
+    };
+    const springs = new Float32Array(WIRE_COUNT * POINT_COUNT * SPRING_STRIDE);
+
+    const paint = (time: number, field?: PointerField | null) => {
       for (let index = 0; index < WIRE_COUNT; index += 1) {
-        pathRefs.current[index]?.setAttribute('d', wirePath(index, time));
+        pathRefs.current[index]?.setAttribute('d', wirePath(index, time, field));
       }
     };
 
+    const paintSprung = (time: number) => {
+      for (let index = 0; index < WIRE_COUNT; index += 1) {
+        pathRefs.current[index]?.setAttribute('d', sprungWirePath(index, time, pointer, springs));
+      }
+    };
+
+    const mapPointer = (clientX: number, clientY: number) => {
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      pointer.targetX = ((clientX - rect.left) / (rect.width || 1)) * VIEW_W;
+      pointer.targetY = ((clientY - rect.top) / (rect.height || 1)) * VIEW_H;
+      pointer.targetStrength = 1;
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (motion.matches) return;
+      mapPointer(event.clientX, event.clientY);
+    };
+
+    const onPointerLeave = () => {
+      pointer.targetStrength = 0;
+      pointer.strength = 0;
+    };
+
+    const stopSound = () => {
+      soundWanted = false;
+      if (pad && audio) {
+        pad.stop(audio.currentTime);
+        pad = null;
+      }
+      if (audio) {
+        const closing = audio;
+        audio = null;
+        window.setTimeout(() => {
+          void closing.close().catch(() => undefined);
+        }, 280);
+      }
+    };
+
+    const tryStartSound = async () => {
+      if (disposed || motion.matches || typeof AudioContext === 'undefined') return;
+      soundWanted = true;
+      try {
+        audio ??= new AudioContext();
+        if (audio.state === 'suspended') {
+          await audio.resume();
+        }
+        if (disposed || !soundWanted || motion.matches) return;
+        if (audio.state === 'running' && !pad) {
+          pad = startStringPad(audio);
+        }
+      } catch {
+        // Autoplay can be blocked until a gesture. Stay quiet and retry later.
+      }
+    };
+
+    const onGesture = () => {
+      void tryStartSound();
+    };
+
     const tick = (now: number) => {
-      paint(now / 1000);
+      pointer.x += (pointer.targetX - pointer.x) * 0.16;
+      pointer.y += (pointer.targetY - pointer.y) * 0.16;
+      pointer.strength = pointer.targetStrength;
+      paintSprung(now / 1000);
       frame = window.requestAnimationFrame(tick);
     };
 
     const start = () => {
       window.cancelAnimationFrame(frame);
       if (motion.matches) {
+        pointer.targetStrength = 0;
+        pointer.strength = 0;
+        springs.fill(0);
         paint(0);
+        stopSound();
         return;
       }
       frame = window.requestAnimationFrame(tick);
+      void tryStartSound();
     };
+
+    svg?.addEventListener('pointermove', onPointerMove);
+    svg?.addEventListener('pointerleave', onPointerLeave);
+    svg?.addEventListener('pointerdown', onGesture);
+    window.addEventListener('pointerdown', onGesture);
+    window.addEventListener('keydown', onGesture);
+    window.addEventListener('touchstart', onGesture, { passive: true });
 
     start();
     motion.addEventListener('change', start);
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(frame);
       motion.removeEventListener('change', start);
+      svg?.removeEventListener('pointermove', onPointerMove);
+      svg?.removeEventListener('pointerleave', onPointerLeave);
+      svg?.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('keydown', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      stopSound();
     };
   }, []);
 
@@ -255,7 +494,12 @@ export function ListeningLoader({ demo = false }: { demo?: boolean }) {
       <div className="container mx-auto px-3 py-5 sm:px-4 sm:py-8">
         <div className="listening-loader-panel bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl shadow-2xl border border-gray-700/50 overflow-hidden">
           <div className="listening-loader-field" aria-hidden>
-            <svg className="listening-loader-wires" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none">
+            <svg
+              ref={svgRef}
+              className="listening-loader-wires"
+              viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+              preserveAspectRatio="none"
+            >
               {STILL_PATHS.map((d, index) => (
                 <path
                   key={index}
