@@ -76,74 +76,44 @@ button, a {
   }
 }
 
-/* Full-page listening loader: blended wire paths */
+/* Listening loader sits in the dashboard header and content column. */
 .listening-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
   width: 100%;
   max-width: 100vw;
-  background:
-    radial-gradient(ellipse at 50% 46%, rgba(76, 29, 149, 0.26), transparent 58%),
-    #030712;
+  overflow-x: hidden;
   color: #fff;
 }
 
+.listening-loader-panel {
+  background-image:
+    radial-gradient(ellipse at 50% 42%, rgba(76, 29, 149, 0.22), transparent 62%),
+    linear-gradient(to bottom right, #111827, #1f2937);
+}
+
 .listening-loader-field {
-  position: absolute;
-  inset: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
   pointer-events: none;
-  padding: 0 0.85rem;
+  padding: 1.25rem 0.85rem 0.35rem;
 }
 
 .listening-loader-wires {
   display: block;
-  width: min(100%, calc(100vw - 1.7rem));
-  height: min(68vh, 36rem);
-  max-width: calc(100vw - 1.7rem);
-  overflow: visible;
+  width: 100%;
+  max-width: 100%;
+  height: min(52vh, 22rem);
+  overflow: hidden;
 }
 
 .listening-loader-wires path {
   fill: none;
 }
 
-.listening-loader-veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(3, 7, 18, 0.62) 0%, rgba(3, 7, 18, 0.2) 26%, transparent 50%),
-    linear-gradient(to bottom, rgba(3, 7, 18, 0.38), transparent 16%, transparent 84%, rgba(3, 7, 18, 0.58));
-}
-
-.listening-loader-brand {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  font-size: clamp(1.7rem, 4vw, 2.35rem);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.045em;
-  text-transform: lowercase;
-  color: #ddd6fe;
-  text-shadow: 0 0 28px rgba(167, 139, 250, 0.45);
-}
-
 .listening-loader-caption {
-  position: relative;
-  z-index: 1;
-  margin: 0.4rem 0 0;
+  margin: 0;
+  padding: 0.35rem 1rem 1.15rem;
+  text-align: center;
   font-size: 0.95rem;
   letter-spacing: 0.01em;
   color: rgba(229, 231, 235, 0.72);
@@ -163,17 +133,16 @@ button, a {
 
 @media (max-width: 420px) {
   .listening-loader-field {
-    padding: 0 0.7rem;
+    padding: 0.9rem 0.55rem 0.2rem;
   }
 
   .listening-loader-wires {
-    width: calc(100vw - 1.4rem);
-    max-width: calc(100vw - 1.4rem);
-    height: min(58vh, 28rem);
+    height: min(46vh, 18rem);
   }
 
   .listening-loader-caption {
     font-size: 0.88rem;
+    padding-bottom: 0.95rem;
   }
 }
 
