@@ -123,7 +123,8 @@ export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, o
               .map(artist => ({
                 name: artist.artist.name,
                 count: artist.playCount,
-                image: artist.artist.images?.[0]?.url
+                image: artist.artist.images?.[0]?.url,
+                seed: `artist:${artist.artist.id}:${artist.artist.name}`,
               }))}
             score={stats.overview.artistDiversity}
             scoreLabel="Diversity"
@@ -149,7 +150,8 @@ export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, o
               .map(track => ({
                 name: track.track.name,
                 count: track.playCount,
-                image: track.track.album?.images?.[0]?.url
+                image: track.track.album?.images?.[0]?.url,
+                seed: `track:${track.track.id}:${track.track.name}`,
               }))}
             score={stats.overview.uniqueTracks / stats.overview.totalPlays}
             scoreLabel="Uniqueness"

@@ -5,7 +5,7 @@
  * MusicBrainz, and Cover Art Archive requests.
  */
 
-import { artworkImage, isPlaceholderImage, type ArtworkImage } from '@/lib/artwork';
+import { artworkImage, isPlaceholderImage, isRelatedImage, needsArtworkLookup, type ArtworkImage } from '@/lib/artwork';
 import type { Stats } from '@/types';
 
 const STORAGE_KEY = 'spotifun.artwork.v1';
@@ -71,7 +71,7 @@ function asImage(entry: CachedArtwork | null | undefined): ArtworkImage | undefi
 }
 
 function asCache(image?: ListeningApi.ImageObject | null): CachedArtwork | null {
-  if (!image?.url || isPlaceholderImage(image)) return null;
+  if (!image?.url || isPlaceholderImage(image) || isRelatedImage(image)) return null;
   const extra = image as ArtworkImage;
   return { url: image.url, credit: extra.credit, source: extra.source };
 }
@@ -94,7 +94,7 @@ export function applyCachedArtwork(stats: Stats): Stats {
   const store = readArtworkStore();
 
   const paintArtist = (artist: ListeningApi.ArtistObjectFull) => {
-    if (!isPlaceholderImage(artist.images?.[0])) return;
+    if (!needsArtworkLookup(artist.images?.[0])) return;
     for (const key of artistKeys(artist)) {
       if (!(key in store.artists)) continue;
       const image = asImage(store.artists[key]);
@@ -109,7 +109,7 @@ export function applyCachedArtwork(stats: Stats): Stats {
   };
 
   const paintTrack = (track: ListeningApi.TrackObjectFull) => {
-    if (!isPlaceholderImage(track.album?.images?.[0])) return;
+    if (!needsArtworkLookup(track.album?.images?.[0])) return;
     const key = trackKey(track);
     if (!(key in store.tracks)) return;
     const image = asImage(store.tracks[key]);
@@ -127,8 +127,8 @@ export function applyCachedArtwork(stats: Stats): Stats {
   for (const item of next.tracks) paintTrack(item.track);
   for (const item of next.recentlyPlayed) paintTrack(item.track);
 
-  const paintGenre = <T extends { genre: string; image?: string; imageCredit?: string }>(item: T): T => {
-    if (item.image && !item.image.startsWith('data:image/svg') && (item.imageCredit || '').includes('Wikimedia Commons')) {
+  const paintGenre = <T extends { genre: string; image?: string; imageCredit?: string; relatedArtwork?: boolean }>(item: T): T => {
+    if (item.image && !item.relatedArtwork && !item.image.startsWith('data:image/svg') && (item.imageCredit || '').includes('Wikimedia Commons')) {
       return item;
     }
     const key = item.genre.trim().toLowerCase();
@@ -158,13 +158,9 @@ export function rememberStatsArtwork(stats: Stats) {
     if (!cached && !image?.cachedMiss) return;
     store.tracks[trackKey(track)] = cached;
   };
-  const artistPhotoUrls = new Set(
-    [...stats.topArtists, ...stats.artists.map(item => item.artist)]
-      .flatMap(artist => artist.images?.[0]?.url && !isPlaceholderImage(artist.images[0]) ? [artist.images[0].url] : []),
-  );
-  const rememberGenre = (genre: string, image?: string, credit?: string, cachedMiss?: boolean) => {
+  const rememberGenre = (genre: string, image?: string, credit?: string, relatedArtwork?: boolean, cachedMiss?: boolean) => {
     const key = genre.trim().toLowerCase();
-    if (image && !image.startsWith('data:image/svg') && !artistPhotoUrls.has(image)) {
+    if (image && !relatedArtwork && !image.startsWith('data:image/svg')) {
       store.genres[key] = { url: image, credit, source: 'Wikimedia Commons' };
       return;
     }
@@ -176,8 +172,8 @@ export function rememberStatsArtwork(stats: Stats) {
   for (const track of stats.topTracks) rememberTrack(track);
   for (const item of stats.tracks) rememberTrack(item.track);
   for (const item of stats.recentlyPlayed) rememberTrack(item.track);
-  for (const item of stats.topGenres) rememberGenre(item.genre, item.image, item.imageCredit, (item as { cachedMiss?: boolean }).cachedMiss);
-  for (const item of stats.genres) rememberGenre(item.genre, item.image, item.imageCredit, (item as { cachedMiss?: boolean }).cachedMiss);
+  for (const item of stats.topGenres) rememberGenre(item.genre, item.image, item.imageCredit, item.relatedArtwork, item.cachedMiss);
+  for (const item of stats.genres) rememberGenre(item.genre, item.image, item.imageCredit, item.relatedArtwork, item.cachedMiss);
 
   writeArtworkStore(store);
 }
