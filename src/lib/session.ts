@@ -65,11 +65,19 @@ export function setSessionCookies(
   }
 }
 
-export function clearSessionCookies(response: NextResponse) {
+export function clearOAuthCookies(response: NextResponse) {
   const base = cookieBase();
-  for (const name of [USER_COOKIE, ACCESS_COOKIE, REFRESH_COOKIE, OAUTH_STATE_COOKIE, OAUTH_VERIFIER_COOKIE, OAUTH_NONCE_COOKIE]) {
+  for (const name of [OAUTH_STATE_COOKIE, OAUTH_VERIFIER_COOKIE, OAUTH_NONCE_COOKIE]) {
     response.cookies.set(name, '', { ...base, maxAge: 0 });
   }
+}
+
+export function clearSessionCookies(response: NextResponse) {
+  const base = cookieBase();
+  for (const name of [USER_COOKIE, ACCESS_COOKIE, REFRESH_COOKIE]) {
+    response.cookies.set(name, '', { ...base, maxAge: 0 });
+  }
+  clearOAuthCookies(response);
 }
 
 export function setOAuthCookies(

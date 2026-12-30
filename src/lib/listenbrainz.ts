@@ -86,11 +86,10 @@ async function throttle() {
   await run;
 }
 
-export function parseListenBrainzBody<T>(text: string, contentType?: string | null): T | null {
+export function parseListenBrainzBody<T>(text: string): T | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  const html = trimmed.startsWith('<') || Boolean(contentType && contentType.toLowerCase().includes('text/html'));
-  if (html) {
+  if (trimmed.startsWith('<')) {
     throw new ListenBrainzError('ListenBrainz returned HTML instead of JSON', 502);
   }
   try {
@@ -142,7 +141,7 @@ async function lbFetch<T>(
   }
 
   const text = await response.text();
-  const body = parseListenBrainzBody<T>(text, response.headers.get('content-type'));
+  const body = parseListenBrainzBody<T>(text);
   if (cacheKey && (response.ok || response.status === 204 || response.status === 404)) {
     cache.set(cacheKey, { expires: Date.now() + CACHE_TTL_MS, status: response.status, body });
   }

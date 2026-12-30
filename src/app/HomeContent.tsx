@@ -44,21 +44,45 @@ const reveal = {
   transition: { duration: 0.6, ease: 'easeOut' as const },
 };
 
-function ConnectButton({ isConnecting, onClick, className }: { isConnecting: boolean; onClick: () => void; className?: string }) {
+function ConnectButton({
+  isConnecting,
+  checkingSession,
+  signedIn,
+  onClick,
+  className,
+}: {
+  isConnecting: boolean;
+  checkingSession: boolean;
+  signedIn: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
+  const busy = isConnecting || checkingSession;
   return (
     <button
       onClick={onClick}
-      disabled={isConnecting}
+      disabled={busy}
       className={cn(
         'group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-6 py-3 font-semibold text-white',
         'shadow-lg shadow-fuchsia-500/25 hover:from-violet-400 hover:to-fuchsia-400 hover:shadow-fuchsia-500/40 disabled:cursor-wait disabled:opacity-80',
         className,
       )}
     >
-      {isConnecting ? (
+      {checkingSession ? (
         <>
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          Connecting...
+          Checking session...
+        </>
+      ) : isConnecting ? (
+        <>
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          {signedIn ? 'Opening dashboard...' : 'Connecting...'}
+        </>
+      ) : signedIn ? (
+        <>
+          <Headphones className="h-4 w-4" />
+          Open your dashboard
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </>
       ) : (
         <>
@@ -89,12 +113,30 @@ function Placeholder({ className }: { className?: string }) {
 
 export default function HomeContent() {
   const [isConnecting, setIsConnecting] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
   const globeRef = useRef<HTMLDivElement>(null);
   const { stats, failed } = useExampleStats();
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/session')
+      .then(response => (response.ok ? response.json() : { signedIn: false }))
+      .then((session: { signedIn?: boolean }) => {
+        if (!cancelled) setSignedIn(Boolean(session.signedIn));
+      })
+      .catch(() => {
+        if (!cancelled) setSignedIn(false);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingSession(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
   const handleConnect = () => {
     setIsConnecting(true);
-    window.location.href = '/connect';
+    window.location.href = signedIn ? '/dashboard' : '/connect';
   };
 
   return (
@@ -126,7 +168,12 @@ export default function HomeContent() {
               Keep playing on Spotify, send those plays to ListenBrainz, then sign in here.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
-              <ConnectButton isConnecting={isConnecting} onClick={handleConnect} />
+              <ConnectButton
+                isConnecting={isConnecting}
+                checkingSession={checkingSession}
+                signedIn={signedIn}
+                onClick={handleConnect}
+              />
               <Link
                 href="/example"
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 font-semibold text-gray-100 backdrop-blur hover:border-white/30 hover:bg-white/10"
@@ -224,7 +271,13 @@ export default function HomeContent() {
           </Link>
           <h2 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Curious what&apos;s in yours?</h2>
           <p className="mt-4 text-lg text-gray-400">It only reads the ListenBrainz history you sign in with. Your Spotify account stays yours.</p>
-          <ConnectButton isConnecting={isConnecting} onClick={handleConnect} className="mt-8" />
+          <ConnectButton
+            isConnecting={isConnecting}
+            checkingSession={checkingSession}
+            signedIn={signedIn}
+            onClick={handleConnect}
+            className="mt-8"
+          />
         </motion.div>
       </section>
 

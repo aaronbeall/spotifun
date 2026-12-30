@@ -75,9 +75,9 @@ describe('ListenBrainz mapping', () => {
   });
 
   it('rejects a ListenBrainz HTML challenge instead of parsing it as JSON', () => {
-    expect(() => parseListenBrainzBody('<!DOCTYPE html><html><title>Verifying your browser</title>', 'text/html'))
+    expect(() => parseListenBrainzBody('<!DOCTYPE html><html><title>Verifying your browser</title>'))
       .toThrow(ListenBrainzError);
-    expect(parseListenBrainzBody<{ ok: boolean }>('{"ok":true}', 'application/json')).toEqual({ ok: true });
+    expect(parseListenBrainzBody<{ ok: boolean }>('{"ok":true}')).toEqual({ ok: true });
   });
 
   it('maps a stats recording and prefers genre tags', () => {
