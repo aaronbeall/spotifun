@@ -436,7 +436,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   );
 
   if (isInitialLoading) {
-    return <ListeningLoader />;
+    return <ListeningLoader demo={demo} />;
   }
 
   const handleLogout = () => {
