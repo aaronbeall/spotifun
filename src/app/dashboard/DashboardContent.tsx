@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Medal, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
+import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Mail, Medal, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
 import { formatDuration, formatNumber, getGenreColorMap, getGenreColorClass } from '@/utils';
 import Image from 'next/image';
 import FunStats from '@/components/features/FunStats';
@@ -41,6 +41,7 @@ import { UserProfile, Stats, TimeRange, DataMode, PlaylistSelection, LIKED_SONGS
 import { PLAYLIST_PLACEHOLDER } from '@/lib/playlistOffer';
 import { applyCachedArtwork } from '@/lib/artworkCache';
 import { fillStatsArtwork } from '@/lib/artworkClient';
+import { ListeningLoader } from '@/components/ListeningLoader';
 
 const STATS_TIMEOUT_MS = 30_000;
 
@@ -435,27 +436,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   );
 
   if (isInitialLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="animate-pulse">
-            <div className="flex items-center justify-between mb-8">
-              <div className="h-8 bg-gray-700 rounded w-1/4"></div>
-              <div className="flex space-x-4">
-                <div className="w-8 h-8 bg-gray-700 rounded-full"></div>
-                <div className="w-8 h-8 bg-gray-700 rounded-md"></div>
-                <div className="w-8 h-8 bg-gray-700 rounded-md"></div>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="bg-gray-800 rounded-lg p-6 h-48"></div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <ListeningLoader />;
   }
 
   const handleLogout = () => {
@@ -603,6 +584,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                       >
                         <Coffee className="w-4 h-4" />
                         Tip jar
+                      </a>
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item asChild>
+                      <a
+                        href="mailto:support@metamodernmonkey.com?subject=Spotifun%20feedback"
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors cursor-pointer outline-none"
+                      >
+                        <Mail className="w-4 h-4" />
+                        Feedback
                       </a>
                     </DropdownMenu.Item>
                     <DropdownMenu.Item
