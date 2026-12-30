@@ -55,6 +55,11 @@ function store<T>(key: string, value: T): T {
   return value;
 }
 
+/** Drop in-memory lookup results so the next fill hits Wikidata, MusicBrainz, and Cover Art Archive again. */
+export function clearArtworkLookupCache() {
+  cache.clear();
+}
+
 function looksLikeHtml(text: string, contentType?: string | null): boolean {
   return text.trim().startsWith('<') || Boolean(contentType && contentType.toLowerCase().includes('text/html'));
 }

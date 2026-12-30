@@ -40,7 +40,7 @@ import { noteApiCall, observeLogin, observeStatsResult, resetObservation, setAct
 import { UserProfile, Stats, TimeRange, DataMode, PlaylistSelection, LIKED_SONGS_ID } from '@/types';
 import { PLAYLIST_PLACEHOLDER } from '@/lib/playlistOffer';
 import { applyCachedArtwork } from '@/lib/artworkCache';
-import { fillStatsArtwork } from '@/lib/artworkClient';
+import { clearClientArtworkCache, fillStatsArtwork } from '@/lib/artworkClient';
 import { ListeningLoader } from '@/components/ListeningLoader';
 
 const STATS_TIMEOUT_MS = 30_000;
@@ -451,6 +451,45 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     resetObservation();
     setNews(null);
     setJournalTick(tick => tick + 1);
+  };
+
+  const handleArtworkCacheCleared = async () => {
+    clearClientArtworkCache();
+    setIsRefreshing(true);
+    try {
+      if (sampleIdRef.current) {
+        await loadSample(sampleIdRef.current);
+        return;
+      }
+      await fetchAll(timeRange, playLimit, dataMode, true);
+      if (listTimeRange === timeRange) return;
+      const response = await fetchWithTimeout(buildStatsUrl(listTimeRange, playLimit, 'topArtists'));
+      if (!response.ok) {
+        if (!demo) noteApiCall('stats', false);
+        return;
+      }
+      const data: Stats = await response.json();
+      const painted = applyCachedArtwork(data);
+      setRankedLists({
+        topArtists: painted.topArtists,
+        topTracks: painted.topTracks,
+        topGenres: painted.topGenres,
+      });
+      const ticket = ++artworkFill.current;
+      void fillStatsArtwork(painted, next => {
+        if (ticket !== artworkFill.current) return;
+        setRankedLists({
+          topArtists: next.topArtists,
+          topTracks: next.topTracks,
+          topGenres: next.topGenres,
+        });
+      }).catch(error => console.error('Could not fill artwork', error));
+    } catch (error) {
+      console.error('Error reloading artwork after clearing the image cache:', error);
+      throw error;
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   if (!demo && user && (user.listenCount ?? 0) === 0) {
@@ -1025,6 +1064,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
           debugPanelEnabled={debugPanelEnabled}
           onDebugChange={setDebugPanelEnabled}
           onJournalCleared={handleJournalCleared}
+          onArtworkCacheCleared={handleArtworkCacheCleared}
           onClose={() => setSettingsOpen(false)}
         />
       )}

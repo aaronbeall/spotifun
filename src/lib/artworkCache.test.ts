@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyCachedArtwork, rememberStatsArtwork } from './artworkCache';
+import { applyCachedArtwork, clearArtworkCache, rememberStatsArtwork } from './artworkCache';
 import { fallbackImage, type ArtworkImage } from './artwork';
 import type { Stats } from '@/types';
 
@@ -117,5 +117,22 @@ describe('artwork cache', () => {
     const painted = applyCachedArtwork(sampleStats());
     expect(painted.topArtists[0]?.images[0]?.url).toContain('/placeholders/artist.jpg');
     expect(painted.topGenres[0]?.image).toBeUndefined();
+  });
+
+  it('clears stored lookups without touching other browser data', () => {
+    const storage = memoryStorage();
+    storage.setItem('spotifun.consent', 'granted');
+    // @ts-expect-error jsdom-less test double
+    globalThis.window = { localStorage: storage };
+
+    const filled = sampleStats();
+    filled.topArtists[0]!.images = [{ url: 'https://example.test/artist.jpg', width: 300, height: 300, credit: 'Commons', source: 'Wikimedia Commons' }];
+    rememberStatsArtwork(filled);
+    expect(applyCachedArtwork(sampleStats()).topArtists[0]?.images[0]?.url).toBe('https://example.test/artist.jpg');
+
+    clearArtworkCache();
+    expect(storage.getItem('spotifun.artwork.v1')).toBeNull();
+    expect(storage.getItem('spotifun.consent')).toBe('granted');
+    expect(applyCachedArtwork(sampleStats()).topArtists[0]?.images[0]?.url).toMatch(/^\/placeholders\/artist\.jpg/);
   });
 });
