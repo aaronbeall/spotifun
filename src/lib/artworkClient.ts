@@ -1,9 +1,15 @@
 'use client';
 
-import { applyArtworkFallbacks, enrichStatsArtwork, fallbackImage, isPlaceholderImage, lookupTrackCoverByName } from '@/lib/artwork';
+import { applyArtworkFallbacks, clearArtworkLookupCache, enrichStatsArtwork, fallbackImage, isPlaceholderImage, lookupTrackCoverByName } from '@/lib/artwork';
 import { isPlaceholderUrl } from '@/lib/fallbackArt';
-import { applyCachedArtwork, readArtworkStore, rememberStatsArtwork } from '@/lib/artworkCache';
+import { applyCachedArtwork, clearArtworkCache, readArtworkStore, rememberStatsArtwork } from '@/lib/artworkCache';
 import type { NowPlaying, Stats } from '@/types';
+
+/** Drop stored and in-memory artwork lookups so the next view refetches covers and photos. */
+export function clearClientArtworkCache() {
+  clearArtworkCache();
+  clearArtworkLookupCache();
+}
 
 /** Cached art first, then remote lookups. Calls onProgress as each batch lands. */
 export async function fillStatsArtwork(

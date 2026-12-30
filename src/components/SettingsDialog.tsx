@@ -64,6 +64,7 @@ export function SettingsDialog({
   debugPanelEnabled,
   onDebugChange,
   onJournalCleared,
+  onArtworkCacheCleared,
   onClose,
 }: {
   open: boolean;
@@ -75,6 +76,7 @@ export function SettingsDialog({
   debugPanelEnabled: boolean;
   onDebugChange: (enabled: boolean) => void;
   onJournalCleared: () => void;
+  onArtworkCacheCleared: () => void | Promise<void>;
   onClose: () => void;
 }) {
   const [summary, setSummary] = useState<string | null>(null);
@@ -82,6 +84,9 @@ export function SettingsDialog({
   const [forgetting, setForgetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analyticsOn, setAnalyticsOn] = useState(true);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheCleared, setCacheCleared] = useState(false);
+  const [cacheError, setCacheError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +112,8 @@ export function SettingsDialog({
     if (!open) {
       setConfirming(false);
       setError(null);
+      setCacheCleared(false);
+      setCacheError(null);
       return;
     }
     if (demo) return;
@@ -139,6 +146,19 @@ export function SettingsDialog({
     }
   };
 
+  const clearCache = async () => {
+    setClearingCache(true);
+    setCacheError(null);
+    try {
+      await onArtworkCacheCleared();
+      setCacheCleared(true);
+    } catch {
+      setCacheError('Could not clear the image cache. Try again.');
+    } finally {
+      setClearingCache(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-3 sm:p-6 backdrop-blur-sm"
@@ -159,6 +179,7 @@ export function SettingsDialog({
         >
           <X className="h-4 w-4" />
         </button>
+        <div className="max-h-[min(80vh,36rem)] overflow-y-auto pr-1">
         <h2 id="settings-title" className="text-lg font-semibold text-white">Settings</h2>
 
         {demo ? (
@@ -213,6 +234,25 @@ export function SettingsDialog({
         )}
 
         <div className="mt-6 border-t border-white/10 pt-5">
+          <p className="text-sm font-medium text-white">Image cache</p>
+          <p className="mt-1 text-sm leading-relaxed text-gray-400">
+            Cover photos and artist pictures looked up in this browser stay here for 30 days, so repeat visits skip those lookups. Clearing them leaves this profile open and keeps the journal and other settings.
+          </p>
+          {cacheCleared && (
+            <p className="mt-2 text-sm text-gray-300">Image cache cleared. Artwork is loading again.</p>
+          )}
+          {cacheError && <p className="mt-2 text-sm text-red-300">{cacheError}</p>}
+          <button
+            type="button"
+            onClick={clearCache}
+            disabled={clearingCache}
+            className="mt-4 rounded-full border border-white/15 px-4 py-2 text-sm text-white hover:bg-white/10 disabled:opacity-60"
+          >
+            {clearingCache ? 'Clearing…' : 'Clear image cache'}
+          </button>
+        </div>
+
+        <div className="mt-6 border-t border-white/10 pt-5">
           <SettingSwitch
             checked={analyticsOn}
             label="Usage analytics"
@@ -234,6 +274,7 @@ export function SettingsDialog({
             />
           </div>
         )}
+        </div>
       </div>
     </div>
   );

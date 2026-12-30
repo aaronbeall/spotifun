@@ -66,6 +66,16 @@ function writeArtworkStore(store: ArtworkStore) {
   }
 }
 
+/** Remove stored artwork lookups. Session, journal, and other browser data stay put. */
+export function clearArtworkCache() {
+  if (!canUseStorage()) return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Private-mode failures should not break settings.
+  }
+}
+
 function asImage(entry: CachedArtwork | null | undefined): ArtworkImage | undefined {
   if (!entry?.url) return undefined;
   return artworkImage(entry.url, entry.credit || '', entry.source || '');
