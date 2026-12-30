@@ -94,7 +94,6 @@ button, a {
   display: grid;
   place-items: center;
   overflow: hidden;
-  pointer-events: none;
   padding: 1.25rem 0.85rem 0.35rem;
 }
 
