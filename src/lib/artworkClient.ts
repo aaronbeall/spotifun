@@ -1,6 +1,7 @@
 'use client';
 
 import { applyArtworkFallbacks, enrichStatsArtwork, fallbackImage, isPlaceholderImage, lookupTrackCoverByName } from '@/lib/artwork';
+import { isPlaceholderUrl } from '@/lib/fallbackArt';
 import { applyCachedArtwork, readArtworkStore, rememberStatsArtwork } from '@/lib/artworkCache';
 import type { NowPlaying, Stats } from '@/types';
 
@@ -26,7 +27,7 @@ export async function fillNowPlayingArtwork(current: NowPlaying): Promise<NowPla
   const key = `${track.artist.split(',')[0]?.trim() ?? ''}|${track.name}`.toLowerCase();
   const cached = readArtworkStore().tracks[key];
   if (cached?.url) return { ...current, track: { ...track, image: cached.url } };
-  if (track.image && !track.image.startsWith('data:image/svg')) return current;
+  if (track.image && !isPlaceholderUrl(track.image)) return current;
   if (cached === null) {
     return {
       ...current,
@@ -41,7 +42,7 @@ export async function fillNowPlayingArtwork(current: NowPlaying): Promise<NowPla
   if (lookup.kind === 'missing' || isPlaceholderImage({ url: track.image ?? '' })) {
     return {
       ...current,
-      track: { ...track, image: track.image && !track.image.startsWith('data:image/svg') ? track.image : fallbackImage(`track:${track.id}:${track.name}`).url },
+      track: { ...track, image: track.image && !isPlaceholderUrl(track.image) ? track.image : fallbackImage(`track:${track.id}:${track.name}`).url },
     };
   }
   return current;

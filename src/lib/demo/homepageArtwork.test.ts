@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyArtworkFallbacks, fallbackImage, isPlaceholderImage } from '@/lib/artwork';
-import { fallbackArtistArt } from '@/lib/fallbackArt';
+import { fallbackArtistArt, isPlaceholderUrl } from '@/lib/fallbackArt';
 import { createDemoDataSource } from '@/lib/demo/demoData';
 import { applyHomepageArtwork } from '@/lib/demo/homepageArtwork';
 import { HOMEPAGE_ALBUM_ART, HOMEPAGE_ARTIST_ART, HOMEPAGE_GENRE_ART } from '@/lib/demo/homepageArtworkData';
@@ -39,11 +39,11 @@ describe('homepage artwork', () => {
       expect(isPlaceholderImage(item.track.album.images[0]), item.track.album.name).toBe(false);
     }
     for (const genre of stats.genres) {
-      expect(genre.image?.startsWith('data:image/svg'), genre.genre).toBe(false);
+      expect(isPlaceholderUrl(genre.image), genre.genre).toBe(false);
       expect(genre.imageCredit).toBeTruthy();
     }
     for (const genre of stats.topGenres) {
-      expect(genre.image?.startsWith('data:image/svg'), genre.genre).toBe(false);
+      expect(isPlaceholderUrl(genre.image), genre.genre).toBe(false);
     }
   });
 
@@ -83,9 +83,9 @@ describe('homepage artwork', () => {
       limit: 50,
       mode: 'recent',
     }));
-    expect(stats.topArtists[0]?.images[0]?.url).toMatch(/^data:image\/svg/);
-    expect(stats.topTracks[0]?.album.images[0]?.url).toMatch(/^data:image\/svg/);
-    expect(stats.genres[0]?.image).toMatch(/^data:image\/svg/);
+    expect(stats.topArtists[0]?.images[0]?.url).toContain('/placeholders/artist.jpg');
+    expect(stats.topTracks[0]?.album.images[0]?.url).toContain('/placeholders/track.jpg');
+    expect(stats.genres[0]?.image).toMatch(/^data:image\/svg\+xml/);
   });
 
   it('only stores Cover Art Archive or Wikimedia Commons URLs', () => {

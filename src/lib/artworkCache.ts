@@ -6,6 +6,7 @@
  */
 
 import { artworkImage, isPlaceholderImage, isRelatedImage, needsArtworkLookup, type ArtworkImage } from '@/lib/artwork';
+import { isPlaceholderUrl } from '@/lib/fallbackArt';
 import type { Stats } from '@/types';
 
 const STORAGE_KEY = 'spotifun.artwork.v1';
@@ -128,7 +129,7 @@ export function applyCachedArtwork(stats: Stats): Stats {
   for (const item of next.recentlyPlayed) paintTrack(item.track);
 
   const paintGenre = <T extends { genre: string; image?: string; imageCredit?: string; relatedArtwork?: boolean }>(item: T): T => {
-    if (item.image && !item.relatedArtwork && !item.image.startsWith('data:image/svg') && (item.imageCredit || '').includes('Wikimedia Commons')) {
+    if (item.image && !item.relatedArtwork && !isPlaceholderUrl(item.image) && (item.imageCredit || '').includes('Wikimedia Commons')) {
       return item;
     }
     const key = item.genre.trim().toLowerCase();
@@ -160,7 +161,7 @@ export function rememberStatsArtwork(stats: Stats) {
   };
   const rememberGenre = (genre: string, image?: string, credit?: string, relatedArtwork?: boolean, cachedMiss?: boolean) => {
     const key = genre.trim().toLowerCase();
-    if (image && !relatedArtwork && !image.startsWith('data:image/svg')) {
+    if (image && !relatedArtwork && !isPlaceholderUrl(image)) {
       store.genres[key] = { url: image, credit, source: 'Wikimedia Commons' };
       return;
     }

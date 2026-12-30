@@ -1,4 +1,5 @@
 import { artworkImage, needsArtworkLookup } from '@/lib/artwork';
+import { isPlaceholderUrl } from '@/lib/fallbackArt';
 import type { Stats } from '@/types';
 import {
   HOMEPAGE_ALBUM_ART,
@@ -31,7 +32,7 @@ function applyTrackArt(track: ListeningApi.TrackObjectFull) {
 }
 
 function applyGenreArt(genre: string, current?: string, credit?: string, relatedArtwork?: boolean): { image?: string; imageCredit?: string; relatedArtwork?: boolean } {
-  if (current && !relatedArtwork && !current.startsWith('data:image/svg')) return { image: current, imageCredit: credit, relatedArtwork: false };
+  if (current && !relatedArtwork && !isPlaceholderUrl(current)) return { image: current, imageCredit: credit, relatedArtwork: false };
   const art = HOMEPAGE_GENRE_ART[genre.toLowerCase()];
   if (!art) return { image: current, imageCredit: credit, relatedArtwork };
   return { image: art.url, imageCredit: art.credit, relatedArtwork: false };

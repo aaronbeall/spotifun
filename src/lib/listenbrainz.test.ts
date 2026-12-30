@@ -71,7 +71,7 @@ describe('ListenBrainz mapping', () => {
     };
     expect(artistsFromListen(bare)[0]?.name).toBe('Broadcast');
     expect(trackFromListen(bare).id).toContain('Broadcast');
-    expect(trackFromListen(bare).album.images[0]?.url).toMatch(/^data:image\/svg/);
+    expect(trackFromListen(bare).album.images[0]?.url).toContain('/placeholders/track.jpg');
   });
 
   it('rejects a ListenBrainz HTML challenge instead of parsing it as JSON', () => {

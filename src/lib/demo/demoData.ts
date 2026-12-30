@@ -192,7 +192,7 @@ function buildCatalog(): DemoCatalog {
       genres: seed.genres,
       popularity: seed.popularity,
       followers: { href: null, total: Math.round(seed.popularity ** 3 * (2 + rng() * 6)) },
-      images: images(coverArt(id, seed.hue)),
+      images: images(fallbackImage(`artist:${id}:${seed.name}`).url),
     };
   });
 
@@ -211,7 +211,7 @@ function buildCatalog(): DemoCatalog {
         album_type: albumSeed.tracks.length <= 1 ? 'single' : 'album',
         total_tracks: Math.max(albumSeed.tracks.length, 8 + Math.floor(rng() * 6)),
         artists: [artistRef],
-        images: images(coverArt(albumId, (seed.hue + a * 35) % 360)),
+        images: images(fallbackImage(`album:${albumId}:${albumSeed.name}`).url),
         release_date: `${albumSeed.year}`,
         release_date_precision: 'year',
         uri: albumId,

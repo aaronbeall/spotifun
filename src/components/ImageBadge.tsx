@@ -1,3 +1,5 @@
+import { ArtworkImg } from '@/components/ArtworkImg';
+
 interface ImageBadgeProps {
   title: string;
   name: string;
@@ -34,7 +36,7 @@ export const ImageBadge = ({ title, name, subtitle, image, count, countLabel = '
           }}
         >
           {image ? (
-            <img
+            <ArtworkImg
               src={image}
               alt={name}
               className="w-full h-full object-cover"
