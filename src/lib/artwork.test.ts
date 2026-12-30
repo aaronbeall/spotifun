@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { coverArtImages, coverArtUrl, fallbackImage, isPlaceholderImage } from './artwork';
-import { fallbackArt } from './fallbackArt';
+import { applyArtworkFallbacks, coverArtImages, coverArtUrl, fallbackImage, isPlaceholderImage, isRelatedImage } from './artwork';
+import { fallbackArt, fallbackArtistArt, fallbackArtForSeed, fallbackTrackArt } from './fallbackArt';
+import type { Stats } from '@/types';
 
 describe('artwork helpers', () => {
   it('prefers a Cover Art Archive id pair, then a release front image', () => {
@@ -18,9 +19,123 @@ describe('artwork helpers', () => {
 
   it('falls back to generated art when no Cover Art Archive ids exist', () => {
     const images = coverArtImages({}, 'track:missing');
-    expect(images[0]?.url).toBe(fallbackArt('track:missing'));
+    expect(images[0]?.url).toBe(fallbackTrackArt('track:missing'));
     expect(isPlaceholderImage(images[0])).toBe(true);
     expect(isPlaceholderImage(fallbackImage('x'))).toBe(true);
+  });
+
+  it('uses a detailed artist or track fallback and keeps funky genre shapes', () => {
+    expect(fallbackArtForSeed('artist:1:Beach House')).toBe(fallbackArtistArt('artist:1:Beach House'));
+    expect(fallbackArtForSeed('track:1:Space Song')).toBe(fallbackTrackArt('track:1:Space Song'));
+    expect(fallbackArtForSeed('genre:dream pop')).toBe(fallbackArt('genre:dream pop'));
+    expect(fallbackArtistArt('artist:1:Beach House')).not.toBe(fallbackArt('artist:1:Beach House'));
+    expect(fallbackTrackArt('track:1:Space Song')).not.toBe(fallbackArtistArt('track:1:Space Song'));
+  });
+});
+
+function relatedStats(): Stats {
+  const cover = {
+    url: 'https://coverartarchive.org/release/release-1/front-250',
+    width: 300,
+    height: 300,
+    credit: 'Cover Art Archive',
+    source: 'Cover Art Archive',
+  };
+  return {
+    overview: {
+      totalPlays: 2,
+      uniqueArtists: 1,
+      uniqueTracks: 2,
+      uniqueGenres: 1,
+      totalDuration: 2,
+      averageSessionLength: 1,
+      genreDiversity: 1,
+      artistDiversity: 1,
+      averagePopularity: 1,
+      genreCoverage: 1,
+    },
+    recentlyPlayed: [],
+    tracks: [],
+    artists: [{
+      artist: {
+        id: 'artist-1',
+        name: 'Beach House',
+        genres: ['dream pop'],
+        images: [fallbackImage('artist:artist-1:Beach House')],
+      } as Stats['artists'][number]['artist'],
+      playCount: 2,
+      uniqueTracks: 2,
+      totalDuration: 2,
+      genres: ['dream pop'],
+    }],
+    genres: [{ genre: 'dream pop', playCount: 2, uniqueTracks: 2, uniqueArtists: 1, totalDuration: 2 }],
+    topTracks: [
+      {
+        id: 'track-1',
+        name: 'Space Song',
+        duration_ms: 1,
+        popularity: 1,
+        artists: [{ id: 'artist-1', name: 'Beach House' }],
+        album: { id: 'album-1', name: 'Depression Cherry', images: [cover] },
+      } as Stats['topTracks'][number],
+      {
+        id: 'track-2',
+        name: 'Levitation',
+        duration_ms: 1,
+        popularity: 1,
+        artists: [{ id: 'artist-1', name: 'Beach House' }],
+        album: { id: 'album-1', name: 'Depression Cherry', images: [fallbackImage('track:track-2:Levitation')] },
+      } as Stats['topTracks'][number],
+    ],
+    topArtists: [{
+      id: 'artist-1',
+      name: 'Beach House',
+      genres: ['dream pop'],
+      images: [fallbackImage('artist:artist-1:Beach House')],
+    } as Stats['topArtists'][number]],
+    topGenres: [{ genre: 'dream pop', count: 1 }],
+    timeRange: 'medium_term',
+    mode: 'recent',
+  };
+}
+
+describe('related artwork', () => {
+  it('lets a track use another track’s album cover', () => {
+    const stats = applyArtworkFallbacks(relatedStats());
+    expect(stats.topTracks[1]?.album.images[0]?.url).toBe(stats.topTracks[0]?.album.images[0]?.url);
+    expect(isPlaceholderImage(stats.topTracks[1]?.album.images[0])).toBe(false);
+  });
+
+  it('lets an artist use a related album cover and a genre use that cover', () => {
+    const stats = applyArtworkFallbacks(relatedStats());
+    expect(stats.topArtists[0]?.images[0]?.url).toBe(stats.topTracks[0]?.album.images[0]?.url);
+    expect(isRelatedImage(stats.topArtists[0]?.images[0])).toBe(true);
+    expect(stats.topGenres[0]?.image).toBe(stats.topTracks[0]?.album.images[0]?.url);
+    expect(stats.topGenres[0]?.relatedArtwork).toBe(true);
+  });
+
+  it('keeps a real artist photo ahead of a related cover', () => {
+    const stats = relatedStats();
+    stats.topArtists[0]!.images = [{
+      url: 'https://example.test/beach-house.jpg',
+      width: 300,
+      height: 300,
+      credit: 'Commons',
+      source: 'Wikimedia Commons',
+    }];
+    applyArtworkFallbacks(stats);
+    expect(stats.topArtists[0]?.images[0]?.url).toBe('https://example.test/beach-house.jpg');
+    expect(isRelatedImage(stats.topArtists[0]?.images[0])).toBe(false);
+    expect(stats.topGenres[0]?.image).toBe('https://example.test/beach-house.jpg');
+  });
+
+  it('uses the new artist and track fallbacks when nothing related exists', () => {
+    const stats = relatedStats();
+    stats.topTracks[0]!.album.images = [fallbackImage('track:track-1:Space Song')];
+    applyArtworkFallbacks(stats);
+    expect(stats.topArtists[0]?.images[0]?.url).toBe(fallbackArtistArt('artist:artist-1:Beach House'));
+    expect(stats.topTracks[0]?.album.images[0]?.url).toBe(fallbackTrackArt('track:track-1:Space Song'));
+    expect(stats.topGenres[0]?.image).toBe(fallbackArt('genre:dream pop'));
   });
 });
 

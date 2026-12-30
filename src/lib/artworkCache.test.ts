@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCachedArtwork, rememberStatsArtwork } from './artworkCache';
-import { fallbackImage } from './artwork';
+import { fallbackImage, type ArtworkImage } from './artwork';
 import type { Stats } from '@/types';
 
 function memoryStorage() {
@@ -89,5 +89,33 @@ describe('artwork cache', () => {
     expect((painted.topArtists[0]?.images[0] as { cachedMiss?: boolean }).cachedMiss).toBe(true);
     expect((painted.topTracks[0]?.album.images[0] as { cachedMiss?: boolean }).cachedMiss).toBe(true);
     expect((painted.topGenres[0] as { cachedMiss?: boolean }).cachedMiss).toBe(true);
+  });
+
+  it('does not store a borrowed album cover as the artist photo', () => {
+    const storage = memoryStorage();
+    // @ts-expect-error jsdom-less test double
+    globalThis.window = { localStorage: storage };
+
+    const filled = sampleStats();
+    filled.topArtists[0]!.images = [{
+      url: 'https://example.test/cover.jpg',
+      width: 300,
+      height: 300,
+      credit: 'Cover Art Archive',
+      source: 'Cover Art Archive',
+      related: true,
+    } as ArtworkImage];
+    filled.topGenres[0] = {
+      genre: 'indie pop',
+      count: 1,
+      image: 'https://example.test/cover.jpg',
+      imageCredit: 'Cover Art Archive',
+      relatedArtwork: true,
+    };
+    rememberStatsArtwork(filled);
+
+    const painted = applyCachedArtwork(sampleStats());
+    expect(painted.topArtists[0]?.images[0]?.url).toMatch(/^data:image\/svg/);
+    expect(painted.topGenres[0]?.image).toBeUndefined();
   });
 });

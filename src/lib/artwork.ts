@@ -6,7 +6,7 @@
  * generated placeholder art.
  */
 
-import { FALLBACK_CREDIT, fallbackArt } from '@/lib/fallbackArt';
+import { FALLBACK_CREDIT, fallbackArtForSeed } from '@/lib/fallbackArt';
 import type { Stats } from '@/types';
 
 const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
@@ -29,6 +29,8 @@ export interface ArtworkImage extends ListeningApi.ImageObject {
   source?: string;
   /** Browser cache already looked this item up and found nothing. */
   cachedMiss?: boolean;
+  /** Borrowed from a related artist, track, or album. Lookups should still run. */
+  related?: boolean;
 }
 
 export interface CoverArtIds {
@@ -86,13 +88,26 @@ export function artworkImage(url: string, credit: string, source: string): Artwo
 }
 
 export function fallbackImage(seed: string): ArtworkImage {
-  return artworkImage(fallbackArt(seed), FALLBACK_CREDIT, 'Spotifun');
+  return artworkImage(fallbackArtForSeed(seed), FALLBACK_CREDIT, 'Spotifun');
 }
 
 export function isPlaceholderImage(image?: ListeningApi.ImageObject | null): boolean {
   if (!image?.url) return true;
   const extra = image as ArtworkImage;
   return extra.source === 'Spotifun' || image.url.startsWith('data:image/svg');
+}
+
+export function isRelatedImage(image?: ListeningApi.ImageObject | null): boolean {
+  return Boolean((image as ArtworkImage | undefined)?.related);
+}
+
+/** True when a dedicated photo or cover is still missing, including a borrowed related image. */
+export function needsArtworkLookup(image?: ListeningApi.ImageObject | null): boolean {
+  return isPlaceholderImage(image) || isRelatedImage(image);
+}
+
+function relatedImage(image: ArtworkImage): ArtworkImage {
+  return { ...image, related: true };
 }
 
 /** Cover Art Archive URL from the ids ListenBrainz or MusicBrainz already know. */
@@ -323,7 +338,7 @@ function applyArtistImage(artist: ListeningApi.ArtistObjectFull, image: ArtworkI
 }
 
 export async function enrichArtistArtwork(artists: ListeningApi.ArtistObjectFull[]): Promise<void> {
-  const needing = artists.filter(artist => isPlaceholderImage(artist.images?.[0]) && !(artist.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
+  const needing = artists.filter(artist => needsArtworkLookup(artist.images?.[0]) && !(artist.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
   if (needing.length === 0) return;
 
   const byMbid = await lookupArtistImagesByMbid(needing.map(artist => artist.id));
@@ -476,7 +491,7 @@ export async function lookupTrackCoverByName(artist: string, title: string, rele
 export async function resolveMissingTrackCovers(tracks: ListeningApi.TrackObjectFull[], cap = 80): Promise<void> {
   const groups = new Map<string, ListeningApi.TrackObjectFull[]>();
   for (const track of tracks) {
-    if (!isPlaceholderImage(track.album?.images?.[0]) || (track.album?.images?.[0] as ArtworkImage | undefined)?.cachedMiss) continue;
+    if (!needsArtworkLookup(track.album?.images?.[0]) || (track.album?.images?.[0] as ArtworkImage | undefined)?.cachedMiss) continue;
     const artist = track.artists[0]?.name;
     if (!artist || !track.name) continue;
     const key = `${artist.toLowerCase()}|${track.name.toLowerCase()}`;
@@ -512,6 +527,41 @@ export function fillTrackFallback(track: ListeningApi.TrackObjectFull) {
   if (missed) (track.album.images[0] as ArtworkImage).cachedMiss = true;
 }
 
+function albumKey(track: ListeningApi.TrackObjectFull): string | undefined {
+  if (track.album?.id) return `id:${track.album.id}`;
+  const artist = track.artists[0]?.name?.trim().toLowerCase();
+  const album = track.album?.name?.trim().toLowerCase();
+  if (!artist || !album) return undefined;
+  return `name:${artist}|${album}`;
+}
+
+function artistMatchKeys(artist: { id?: string; name?: string }): string[] {
+  return [artist.id, artist.name?.trim().toLowerCase()].filter((key): key is string => Boolean(key));
+}
+
+function shareAlbumCovers(tracks: ListeningApi.TrackObjectFull[]) {
+  const covers = new Map<string, ArtworkImage>();
+  for (const track of tracks) {
+    const key = albumKey(track);
+    const cover = trackCover(track);
+    if (key && cover && !covers.has(key)) covers.set(key, cover);
+  }
+  for (const track of tracks) {
+    if (!isPlaceholderImage(track.album?.images?.[0])) continue;
+    const key = albumKey(track);
+    const cover = key ? covers.get(key) : undefined;
+    if (!cover) continue;
+    const missed = Boolean((track.album?.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
+    track.album.images = [{ ...cover }];
+    if (missed) (track.album.images[0] as ArtworkImage).cachedMiss = true;
+  }
+}
+
+function ownArtistPhoto(artist: ListeningApi.ArtistObjectFull): ArtworkImage | undefined {
+  const image = artist.images?.[0] as ArtworkImage | undefined;
+  return image && !isPlaceholderImage(image) && !image.related ? image : undefined;
+}
+
 function statsArtists(stats: Stats): ListeningApi.ArtistObjectFull[] {
   return [
     ...stats.topArtists,
@@ -531,51 +581,102 @@ function genreHasPhoto(image?: string): boolean {
   return Boolean(image) && !image!.startsWith('data:image/svg');
 }
 
+function genreHasOwnPhoto(item: { image?: string; imageCredit?: string; relatedArtwork?: boolean }): boolean {
+  return genreHasPhoto(item.image) && !item.relatedArtwork;
+}
+
 /** Fill generated placeholders so the dashboard can render before remote art arrives. */
 export function applyArtworkFallbacks(stats: Stats): Stats {
   const artists = statsArtists(stats);
   const tracks = statsTracks(stats);
   const coversByArtist = new Map<string, ArtworkImage>();
+  const genresByArtist = new Map<string, Set<string>>();
+
+  const rememberGenres = (artist: { id?: string; name?: string }, genres?: string[]) => {
+    if (!genres?.length) return;
+    for (const key of artistMatchKeys(artist)) {
+      const set = genresByArtist.get(key) ?? new Set<string>();
+      for (const genre of genres) set.add(genre);
+      genresByArtist.set(key, set);
+    }
+  };
+
+  for (const artist of stats.topArtists) rememberGenres(artist, artist.genres);
+  for (const item of stats.artists) rememberGenres(item.artist, [...(item.genres ?? []), ...(item.artist.genres ?? [])]);
+
+  shareAlbumCovers(tracks);
 
   for (const track of tracks) {
     fillTrackFallback(track);
     const cover = trackCover(track);
     if (!cover) continue;
     for (const artist of track.artists) {
-      if (!coversByArtist.has(artist.id)) coversByArtist.set(artist.id, cover);
+      for (const key of artistMatchKeys(artist)) {
+        if (!coversByArtist.has(key)) coversByArtist.set(key, cover);
+      }
     }
   }
 
   for (const artist of artists) {
-    if (!isPlaceholderImage(artist.images?.[0])) continue;
+    if (ownArtistPhoto(artist)) continue;
     const missed = Boolean((artist.images?.[0] as ArtworkImage | undefined)?.cachedMiss);
-    const cover = coversByArtist.get(artist.id);
-    applyArtistImage(artist, cover ?? fallbackImage(`artist:${artist.id}:${artist.name}`));
+    const cover = artistMatchKeys(artist).map(key => coversByArtist.get(key)).find(Boolean);
+    applyArtistImage(artist, cover ? relatedImage(cover) : fallbackImage(`artist:${artist.id}:${artist.name}`));
     if (missed && artist.images[0]) (artist.images[0] as ArtworkImage).cachedMiss = true;
   }
 
-  const artistImageForGenre = (genre: string): ArtworkImage | undefined => {
+  const artistHasGenre = (artist: { id?: string; name?: string; genres?: string[] }, genre: string) => {
+    if (artist.genres?.includes(genre)) return true;
+    return artistMatchKeys(artist).some(key => genresByArtist.get(key)?.has(genre));
+  };
+
+  const relatedGenreImage = (genre: string): ArtworkImage | undefined => {
     for (const artist of stats.topArtists) {
-      if (artist.genres?.includes(genre) && !isPlaceholderImage(artist.images?.[0])) {
-        return artist.images[0] as ArtworkImage;
-      }
+      const photo = ownArtistPhoto(artist);
+      if (photo && artistHasGenre(artist, genre)) return photo;
     }
     for (const item of stats.artists) {
-      if (item.artist.genres?.includes(genre) && !isPlaceholderImage(item.artist.images?.[0])) {
-        return item.artist.images[0] as ArtworkImage;
-      }
+      const photo = ownArtistPhoto(item.artist);
+      if (photo && (item.genres?.includes(genre) || artistHasGenre(item.artist, genre))) return photo;
+    }
+    for (const track of tracks) {
+      const cover = trackCover(track);
+      if (!cover) continue;
+      if (track.artists.some(artist => artistHasGenre(artist, genre))) return cover;
+    }
+    for (const artist of artists) {
+      const image = artist.images?.[0] as ArtworkImage | undefined;
+      if (image && !isPlaceholderImage(image) && artistHasGenre(artist, genre)) return image;
     }
     return undefined;
   };
 
-  const genreImage = (genre: string, current?: string, credit?: string): { image: string; imageCredit?: string } => {
-    if (genreHasPhoto(current)) return { image: current!, imageCredit: credit };
-    const image = artistImageForGenre(genre) || fallbackImage(`genre:${genre}`);
-    return { image: image.url, imageCredit: image.credit };
+  const genreImage = (
+    genre: string,
+    current?: string,
+    credit?: string,
+    relatedArtwork?: boolean,
+    cachedMiss?: boolean,
+  ): { image: string; imageCredit?: string; relatedArtwork?: boolean; cachedMiss?: boolean } => {
+    if (genreHasOwnPhoto({ image: current, imageCredit: credit, relatedArtwork })) {
+      return { image: current!, imageCredit: credit, relatedArtwork: false, cachedMiss };
+    }
+    const related = relatedGenreImage(genre);
+    if (related) {
+      return { image: related.url, imageCredit: related.credit, relatedArtwork: true, cachedMiss };
+    }
+    const image = fallbackImage(`genre:${genre}`);
+    return { image: image.url, imageCredit: image.credit, relatedArtwork: false, cachedMiss };
   };
 
-  stats.topGenres = stats.topGenres.map(item => ({ ...item, ...genreImage(item.genre, item.image, item.imageCredit) }));
-  stats.genres = stats.genres.map(item => ({ ...item, ...genreImage(item.genre, item.image, item.imageCredit) }));
+  stats.topGenres = stats.topGenres.map(item => ({
+    ...item,
+    ...genreImage(item.genre, item.image, item.imageCredit, item.relatedArtwork, item.cachedMiss),
+  }));
+  stats.genres = stats.genres.map(item => ({
+    ...item,
+    ...genreImage(item.genre, item.image, item.imageCredit, item.relatedArtwork, item.cachedMiss),
+  }));
   return stats;
 }
 
@@ -594,12 +695,9 @@ export async function enrichStatsArtwork(
   applyArtworkFallbacks(stats);
   onProgress?.(stats);
 
-  const artistPhotoUrls = new Set(
-    artists.flatMap(artist => artist.images?.[0]?.url && !isPlaceholderImage(artist.images[0]) ? [artist.images[0].url] : []),
-  );
-  const genreNeedsLookup = (item: { genre: string; image?: string; imageCredit?: string }) => {
-    if ((item as { cachedMiss?: boolean }).cachedMiss) return false;
-    return !genreHasPhoto(item.image) || artistPhotoUrls.has(item.image!);
+  const genreNeedsLookup = (item: { genre: string; image?: string; imageCredit?: string; relatedArtwork?: boolean; cachedMiss?: boolean }) => {
+    if (item.cachedMiss) return false;
+    return !genreHasOwnPhoto(item);
   };
   const genreNames = [
     ...stats.topGenres.filter(genreNeedsLookup).map(item => item.genre),
@@ -609,12 +707,12 @@ export async function enrichStatsArtwork(
 
   stats.topGenres = stats.topGenres.map(item => {
     const photo = genrePhotos.get(item.genre);
-    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit };
+    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit, relatedArtwork: false };
     return genreNeedsLookup(item) ? { ...item, cachedMiss: true } : item;
   });
   stats.genres = stats.genres.map(item => {
     const photo = genrePhotos.get(item.genre);
-    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit };
+    if (photo) return { ...item, image: photo.url, imageCredit: photo.credit, relatedArtwork: false };
     return genreNeedsLookup(item) ? { ...item, cachedMiss: true } : item;
   });
 

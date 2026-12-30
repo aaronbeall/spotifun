@@ -9,6 +9,7 @@
  */
 import type { ListeningDataSource } from '@/lib/statsPipeline';
 import type { NowPlaying, TimeRange, UserProfile } from '@/types';
+import { fallbackImage, isPlaceholderImage } from '@/lib/artwork';
 import { artistOutboundUrl, recordingOutboundUrl, trackOutboundUrl } from '@/lib/outboundLinks';
 
 // ---------- Seeded randomness ----------
@@ -355,13 +356,14 @@ export const DEMO_USER: UserProfile = {
 
 export function getDemoNowPlaying(): NowPlaying {
   const track = rankedTopTracks('short_term')[0];
+  const image = track.album.images[0];
   return {
     isPlaying: true,
     track: {
       id: track.id,
       name: track.name,
       artist: track.artists.map(a => a.name).join(', '),
-      image: track.album.images[0]?.url,
+      image: isPlaceholderImage(image) ? fallbackImage(`track:${track.id}:${track.name}`).url : image?.url,
       url: trackOutboundUrl(track),
     },
   };

@@ -18,6 +18,7 @@ interface StatCardProps {
     name: string;
     count: number;
     image?: string;
+    seed?: string;
     bgClass?: string;
     textClass?: string;
   }>;
@@ -31,7 +32,7 @@ interface StatCardProps {
   scoreTooltip?: string;
   /** Key to auto-lookup tooltip from metricDescriptions */
   scoreMetricKey?: string;
-  mostPlayed?: Array<{ name: string; count: number; image?: string; url?: string }>;
+  mostPlayed?: Array<{ name: string; count: number; image?: string; url?: string; seed?: string }>;
   /** Heading above the list. Defaults to "Most Played" (or "Most Popular" for the Popularity card). */
   listLabel?: string;
   /** When false, list entries are names only. Used where count is not a play count. */
@@ -173,7 +174,7 @@ export const StatCard = ({
                       <ArtworkImg
                         src={item.image}
                         alt={item.name}
-                        seed={item.name}
+                        seed={item.seed || item.name}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -271,7 +272,7 @@ export const StatCard = ({
                   >
                     <div className="relative w-5 h-5 rounded-full overflow-hidden shrink-0 bg-black/20">
                       {item.image ? (
-                        <ArtworkImg src={item.image} alt="" seed={item.name} className="w-full h-full object-cover" />
+                        <ArtworkImg src={item.image} alt="" seed={item.seed || item.name} className="w-full h-full object-cover" />
                       ) : (
                         <Music className="w-3 h-3 m-auto text-white/50" />
                       )}

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Music } from 'lucide-react';
+import { ArtworkImg } from '@/components/ArtworkImg';
+import { fillNowPlayingArtwork } from '@/lib/artworkClient';
 import { NowPlaying } from '@/types';
 
 const POLL_INTERVAL_MS = 15000;
@@ -31,7 +33,10 @@ export function NowPlayingWidget({ endpoint = '/api/player/current' }: { endpoin
         const res = await fetch(endpoint);
         if (!res.ok || cancelled) return;
         const data: NowPlaying = await res.json();
-        if (!cancelled) setCurrent(data);
+        if (cancelled) return;
+        setCurrent(data);
+        const filled = await fillNowPlayingArtwork(data);
+        if (!cancelled) setCurrent(filled);
       } catch {
         // Silently ignore — the widget just won't update this tick.
       }
@@ -53,7 +58,12 @@ export function NowPlayingWidget({ endpoint = '/api/player/current' }: { endpoin
     <div className="flex items-center gap-2.5 bg-gray-900/60 border border-gray-700/50 rounded-full pl-1.5 pr-3 py-1.5">
       <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 bg-gray-700 flex items-center justify-center">
         {track.image ? (
-          <img src={track.image} alt="" className="w-full h-full object-cover" />
+          <ArtworkImg
+            src={track.image}
+            alt=""
+            seed={`track:${track.id}:${track.name}`}
+            className="w-full h-full object-cover"
+          />
         ) : (
           <Music className="w-4 h-4 text-gray-400" />
         )}

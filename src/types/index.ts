@@ -25,6 +25,10 @@ export interface GenreStats {
   totalDuration: number;
   image?: string;
   imageCredit?: string;
+  /** Image borrowed from a related artist or album, not a dedicated genre photo. */
+  relatedArtwork?: boolean;
+  /** Browser cache already looked this genre up and found nothing. */
+  cachedMiss?: boolean;
 }
 
 export interface MusicProfileStats {
@@ -214,6 +218,10 @@ export interface TopGenre {
   count: number;
   image?: string;
   imageCredit?: string;
+  /** Image borrowed from a related artist or album, not a dedicated genre photo. */
+  relatedArtwork?: boolean;
+  /** Browser cache already looked this genre up and found nothing. */
+  cachedMiss?: boolean;
 }
 
 export interface ArtistGenreDebugInfo {

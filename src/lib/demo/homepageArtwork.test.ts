@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyArtworkFallbacks, isPlaceholderImage } from '@/lib/artwork';
+import { applyArtworkFallbacks, fallbackImage, isPlaceholderImage } from '@/lib/artwork';
+import { fallbackArtistArt } from '@/lib/fallbackArt';
 import { createDemoDataSource } from '@/lib/demo/demoData';
 import { applyHomepageArtwork } from '@/lib/demo/homepageArtwork';
 import { HOMEPAGE_ALBUM_ART, HOMEPAGE_ARTIST_ART, HOMEPAGE_GENRE_ART } from '@/lib/demo/homepageArtworkData';
@@ -44,6 +45,36 @@ describe('homepage artwork', () => {
     for (const genre of stats.topGenres) {
       expect(genre.image?.startsWith('data:image/svg'), genre.genre).toBe(false);
     }
+  });
+
+  it('fills a missing homepage image from a related cover or the new fallback', async () => {
+    const stats = applyArtworkFallbacks(await computeStats(createDemoDataSource(NOW), {
+      timeRange: 'medium_term',
+      limit: 50,
+      mode: 'recent',
+    }));
+    const artist = stats.topArtists[0]!;
+    const track = stats.topTracks.find(item => item.artists[0]?.id === artist.id) ?? stats.topTracks[0]!;
+    track.album.images = [{
+      url: 'https://coverartarchive.org/release/release-1/front-250',
+      width: 300,
+      height: 300,
+    }];
+    const filled = applyArtworkFallbacks(applyHomepageArtwork(stats));
+    const homepageArtist = filled.topArtists.find(item => item.id === artist.id);
+    expect(isPlaceholderImage(homepageArtist?.images[0])).toBe(false);
+
+    const missing = applyArtworkFallbacks(stats);
+    missing.topArtists[0]!.images = [fallbackImage(`artist:${missing.topArtists[0]!.id}:${missing.topArtists[0]!.name}`)];
+    for (const item of missing.topTracks) {
+      if (item.artists.some(entry => entry.id === missing.topArtists[0]!.id)) {
+        item.album.images = [fallbackImage(`track:${item.id}:${item.name}`)];
+      }
+    }
+    const fallbackStats = applyArtworkFallbacks(missing);
+    expect(fallbackStats.topArtists[0]?.images[0]?.url).toBe(
+      fallbackArtistArt(`artist:${fallbackStats.topArtists[0]!.id}:${fallbackStats.topArtists[0]!.name}`),
+    );
   });
 
   it('keeps the demo catalog on generated placeholders for the live example path', async () => {

@@ -1,15 +1,15 @@
 'use client';
 
-import { applyArtworkFallbacks, enrichStatsArtwork } from '@/lib/artwork';
-import { applyCachedArtwork, rememberStatsArtwork } from '@/lib/artworkCache';
-import type { Stats } from '@/types';
+import { applyArtworkFallbacks, enrichStatsArtwork, fallbackImage, isPlaceholderImage, lookupTrackCoverByName } from '@/lib/artwork';
+import { applyCachedArtwork, readArtworkStore, rememberStatsArtwork } from '@/lib/artworkCache';
+import type { NowPlaying, Stats } from '@/types';
 
 /** Cached art first, then remote lookups. Calls onProgress as each batch lands. */
 export async function fillStatsArtwork(
   stats: Stats,
   onProgress?: (stats: Stats) => void,
 ): Promise<Stats> {
-  const painted = applyCachedArtwork(applyArtworkFallbacks(stats));
+  const painted = applyArtworkFallbacks(applyCachedArtwork(stats));
   onProgress?.(painted);
   const filled = await enrichStatsArtwork(painted, next => {
     rememberStatsArtwork(next);
@@ -17,4 +17,32 @@ export async function fillStatsArtwork(
   });
   rememberStatsArtwork(filled);
   return filled;
+}
+
+/** Use a cached or looked-up album cover for the now-playing track when one exists. */
+export async function fillNowPlayingArtwork(current: NowPlaying): Promise<NowPlaying> {
+  const track = current.track;
+  if (!track) return current;
+  const key = `${track.artist.split(',')[0]?.trim() ?? ''}|${track.name}`.toLowerCase();
+  const cached = readArtworkStore().tracks[key];
+  if (cached?.url) return { ...current, track: { ...track, image: cached.url } };
+  if (track.image && !track.image.startsWith('data:image/svg')) return current;
+  if (cached === null) {
+    return {
+      ...current,
+      track: { ...track, image: fallbackImage(`track:${track.id}:${track.name}`).url },
+    };
+  }
+
+  const artist = track.artist.split(',')[0]?.trim();
+  if (!artist || !track.name) return current;
+  const lookup = await lookupTrackCoverByName(artist, track.name);
+  if (lookup.kind === 'found') return { ...current, track: { ...track, image: lookup.image.url } };
+  if (lookup.kind === 'missing' || isPlaceholderImage({ url: track.image ?? '' })) {
+    return {
+      ...current,
+      track: { ...track, image: track.image && !track.image.startsWith('data:image/svg') ? track.image : fallbackImage(`track:${track.id}:${track.name}`).url },
+    };
+  }
+  return current;
 }
