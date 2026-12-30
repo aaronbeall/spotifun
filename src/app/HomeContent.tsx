@@ -148,8 +148,8 @@ export default function HomeContent() {
 
         <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <Image src="/logo.png" alt="" width={40} height={40} className="h-10 w-10" />
-            <span className="text-2xl font-black italic lowercase tracking-tight text-violet-400">spotifun</span>
+            <Image src="/musevibe-logo.png" alt="" width={40} height={40} className="h-10 w-10" />
+            <span className="text-2xl font-black tracking-tight text-violet-300">MuseVibe</span>
           </Link>
           <Link href="/example" className="hidden shrink-0 rounded-full px-4 py-2 text-sm font-medium text-gray-300 hover:bg-white/10 hover:text-white sm:inline-flex">
             Peek at Sam&apos;s profile
@@ -159,13 +159,12 @@ export default function HomeContent() {
         <div className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-6 px-4 pb-12 sm:px-6 sm:pb-16 lg:grid-cols-[1fr_1.05fr] lg:gap-10">
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="order-2 lg:order-1">
             <h1 className="font-display text-[2.6rem] font-extrabold leading-[0.95] tracking-tight sm:text-6xl xl:text-7xl">
-              Get nerdy about
+              Discover your inner
               <br />
-              <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">your listening.</span>
+              <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent">musical vibe.</span>
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-gray-300 sm:mt-6 sm:text-lg">
-              Spotifun reads the listening history in ListenBrainz and turns it into vibes, genre maps, stream charts, a listener persona and a few silly badges.
-              Keep playing on Spotify, send those plays to ListenBrainz, then sign in here.
+              Discover what your music says about you. Explore your taste, find your listener persona, unlock achievements, and see how your vibe evolves.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8">
               <ConnectButton
@@ -183,7 +182,7 @@ export default function HomeContent() {
               </Link>
             </div>
             <p className="mt-5 text-sm text-gray-500">
-              Spotify still plays the music. Reading the history used to be simple for a small app, until it wasn&apos;t. ListenBrainz keeps the history. Spotifun reads that history.
+              Keep listening on your favorite music service. Log your plays with ListenBrainz, then connect your account to MuseVibe.
               {' '}
               <Link href="/connect" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2 hover:text-violet-200">See how to connect</Link>.
             </p>
@@ -266,11 +265,11 @@ export default function HomeContent() {
         <Image src="/home/art-spiral.webp" alt="" fill sizes="100vw" className="-z-10 object-cover opacity-25" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-gray-950 via-gray-950/70 to-gray-950" />
         <motion.div {...reveal} className="mx-auto flex max-w-2xl flex-col items-center px-4 py-20 text-center sm:py-28">
-          <Link href="/" aria-label="Spotifun home">
-            <Image src="/logo.png" alt="" width={72} height={72} className="h-16 w-16" />
+          <Link href="/" aria-label="MuseVibe home">
+            <Image src="/musevibe-logo.png" alt="" width={72} height={72} className="h-16 w-16" />
           </Link>
-          <h2 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Curious what&apos;s in yours?</h2>
-          <p className="mt-4 text-lg text-gray-400">It only reads the ListenBrainz history you sign in with. Your Spotify account stays yours.</p>
+          <h2 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Ready to discover your vibe?</h2>
+          <p className="mt-4 text-lg text-gray-400">Your music stays where it is. MuseVibe reads the listening history you connect through ListenBrainz.</p>
           <ConnectButton
             isConnecting={isConnecting}
             checkingSession={checkingSession}

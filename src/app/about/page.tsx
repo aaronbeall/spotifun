@@ -5,7 +5,7 @@ import { TipLink } from '@/components/TipJar';
 export const metadata: Metadata = {
   title: 'About',
   alternates: { canonical: '/about' },
-  description: 'What Spotifun is, how to connect ListenBrainz, and the privacy and terms that cover that connection.',
+  description: 'What MuseVibe is, how to connect ListenBrainz, and the privacy and terms that cover that connection.',
 };
 
 export default function AboutPage() {
@@ -13,25 +13,22 @@ export default function AboutPage() {
     <article className="space-y-12">
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-violet-300">About</p>
-        <h1 className="mt-2 text-4xl font-bold tracking-tight text-white">A mirror for your listening</h1>
+        <h1 className="mt-2 text-4xl font-bold tracking-tight text-white">Discover your inner musical vibe.</h1>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
-          Spotifun reads a ListenBrainz history and turns it into a profile: who you play, which genres show up,
-          how mainstream or niche the songs are, and a named listener persona. It is a personal project,
-          built to make taste legible.
+          MuseVibe is an independent project built around self-discovery through music. It turns your ListenBrainz history into a personal profile: the artists you play, the genres you explore, your musical vibes, achievements, and a listener persona.
         </p>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
           Spotify no longer gives a small app a public way to read everyone&apos;s listening, which is a tidy way
           to make a personal dashboard feel like a licensing exercise. Last.fm now asks
-          the owner of an API key to pay for read access. ListenBrainz is the free listening log Spotifun uses
-          instead. You can keep playing on Spotify. ListenBrainz records the plays, and Spotifun reads that record.
+          the owner of an API key to pay for read access. ListenBrainz is the free listening log MuseVibe uses
+          instead. You can keep playing on Spotify. ListenBrainz records the plays, and MuseVibe reads that record.
         </p>
       </header>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-white">How to connect</h2>
         <p>
-          Sign in with ListenBrainz. Spotifun does not ask you to type a username. The path is Spotify, then
-          ListenBrainz, then Spotifun:
+          Sign in with ListenBrainz. MuseVibe does not ask you to type a username. Connect your listening history in three steps:
         </p>
         <ol className="list-decimal space-y-2 pl-5">
           <li>Keep listening on Spotify, or wherever you already play music.</li>
@@ -62,7 +59,7 @@ export default function AboutPage() {
       <section id="support" className="scroll-mt-8 space-y-3">
         <h2 className="text-xl font-semibold text-white">Keeping the lights on</h2>
         <p>
-          Spotifun has no ads and nothing is locked. It does have a server bill and a developer who runs on coffee
+          MuseVibe has no ads and nothing is locked. It does have a server bill and a developer who runs on coffee
           and bananas. If it has made you grin, tips go straight into keeping it running and adding new toys.
         </p>
         <TipLink
@@ -90,9 +87,9 @@ export default function AboutPage() {
         <h2 className="text-xl font-semibold text-white">Privacy</h2>
         <p className="text-sm text-gray-500">Last updated December 28, 2026.</p>
         <p>
-          Spotifun does not keep a user database on a server. Signing in with ListenBrainz tells Spotifun which
-          account you are. Spotifun then reads that account&apos;s public listening history, stats, Loved Tracks,
-          playlists, and now-playing status. You can revoke Spotifun from your MetaBrainz account at any time.
+          MuseVibe does not keep a user database on a server. Signing in with ListenBrainz tells MuseVibe which
+          account you are. MuseVibe then reads that account&apos;s public listening history, stats, Loved Tracks,
+          playlists, and now-playing status. You can revoke MuseVibe from your MetaBrainz account at any time.
         </p>
         <p>
           This browser keeps a separate journal for each ListenBrainz account you sign in with: sign-ins, the
@@ -102,7 +99,7 @@ export default function AboutPage() {
         </p>
         <p>
           The ListenBrainz username, and the MetaBrainz access and refresh tokens from sign-in, are stored in
-          httpOnly cookies. The username cookie lasts 30 days. Spotifun does not sell this data and does not use
+          httpOnly cookies. The username cookie lasts 30 days. MuseVibe does not sell this data and does not use
           it for advertising.
         </p>
         <p>
@@ -126,11 +123,11 @@ export default function AboutPage() {
       <section id="terms" className="scroll-mt-8 space-y-3">
         <h2 className="text-xl font-semibold text-white">Terms</h2>
         <p>
-          Spotifun is offered as-is, for personal use. There is no warranty. The profiles are an interpretation
+          MuseVibe is offered as-is, for personal use. There is no warranty. The profiles are an interpretation
           of genre tags and your ListenBrainz history. They are not a diagnosis, a credit score, or a statement from Spotify or ListenBrainz.
         </p>
         <p>
-          You are responsible for the ListenBrainz account you connect. Do not use Spotifun to scrape accounts that
+          You are responsible for the ListenBrainz account you connect. Do not use MuseVibe to scrape accounts that
           are not yours, or in a way that breaks ListenBrainz or MusicBrainz terms. Visits are measured as described in
           the privacy section.
         </p>
@@ -147,10 +144,10 @@ export default function AboutPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-white">Names</h2>
         <p>
-          Spotifun is not affiliated with, endorsed by, or sponsored by Spotify AB, ListenBrainz, or the MetaBrainz Foundation.
+          MuseVibe is not affiliated with, endorsed by, or sponsored by Spotify AB, ListenBrainz, or the MetaBrainz Foundation.
           Spotify is a trademark of Spotify AB. Listening data comes from ListenBrainz. Genre tags come from MusicBrainz.
           Album covers come from the Cover Art Archive. Artist and genre photos come from Wikidata and Wikimedia Commons,
-          and each photo keeps its Commons credit. When a free image is missing, Spotifun draws a placeholder.
+          and each photo keeps its Commons credit. When a free image is missing, MuseVibe draws a placeholder.
         </p>
       </section>
 

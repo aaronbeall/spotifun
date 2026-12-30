@@ -22,7 +22,7 @@ export function ShareModal({ content, onClose }: ShareModalProps) {
 
   if (!content) return null;
 
-  const filename = `spotifun-${content.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const filename = `musevibe-${content.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
   return (
     <div
@@ -46,8 +46,8 @@ export function ShareModal({ content, onClose }: ShareModalProps) {
           <ShareCardButton
             targetRef={cardRef}
             filename={filename}
-            title={`My ${content.eyebrow} — Spotifun`}
-            text={`Check out my ${content.title} on Spotifun!`}
+            title={`My ${content.eyebrow} — MuseVibe`}
+            text={`Check out my ${content.title} on MuseVibe!`}
             className="!bg-white/10 !border-white/20"
             onResult={result => trackShare(result, content.eyebrow)}
           />

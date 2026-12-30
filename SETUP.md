@@ -1,4 +1,4 @@
-# 🎵 Spotifun - Complete Setup Guide
+# 🎵 MuseVibe - Complete Setup Guide
 
 ## 🚀 Quick Start
 
@@ -25,7 +25,7 @@ APP_URL=http://127.0.0.1:3000
 ```
 
 **Notes:**
-- Spotifun signs people in with MetaBrainz OAuth, then reads their public ListenBrainz history.
+- MuseVibe signs people in with MetaBrainz OAuth, then reads their public ListenBrainz history.
 - Genre tags come from MusicBrainz metadata. No Last.fm key is required.
 - **Deployment:** When deploying to Vercel, set the MetaBrainz variables and `APP_URL` to the public site URL. Register that site's `/api/auth/listenbrainz/callback` redirect URI on the MetaBrainz application.
 

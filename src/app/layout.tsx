@@ -7,7 +7,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ConsentNotice } from "@/components/ConsentNotice";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { CONSENT_DEFAULTS_SCRIPT } from "@/lib/consent";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,24 +25,21 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const DESCRIPTION =
-  "Get nerdy about your listening. Spotifun turns a ListenBrainz history into vibes, genre maps, stream charts, a listener persona and a few silly badges you can send to friends.";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Spotifun - get nerdy about your listening",
-    template: "%s · Spotifun",
+    default: SITE_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description: DESCRIPTION,
+  description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: ["ListenBrainz stats", "music taste", "listening persona", "top artists", "genre map", "music vibes"],
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     url: "/",
-    title: "Spotifun - get nerdy about your listening",
-    description: DESCRIPTION,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     locale: "en_US",
   },
   appleWebApp: {
@@ -53,8 +50,8 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   twitter: {
     card: "summary_large_image",
-    title: "Spotifun - get nerdy about your listening",
-    description: DESCRIPTION,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
@@ -68,7 +65,7 @@ const JSON_LD = {
   "@type": "WebApplication",
   name: SITE_NAME,
   url: SITE_URL,
-  description: DESCRIPTION,
+  description: SITE_DESCRIPTION,
   applicationCategory: "MusicApplication",
   operatingSystem: "Any",
   browserRequirements: "Requires a ListenBrainz account",

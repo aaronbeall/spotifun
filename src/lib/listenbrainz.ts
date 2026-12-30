@@ -20,7 +20,7 @@ import type { PipelineArtist } from '@/lib/listeningStats';
 import type { ListeningDataSource } from '@/lib/statsPipeline';
 
 const API_ROOT = 'https://api.listenbrainz.org';
-const USER_AGENT = 'Spotifun/0.1 (https://github.com/aaronbeall/spotifun)';
+const USER_AGENT = 'MuseVibe/0.1 (https://github.com/aaronbeall/spotifun)';
 const MIN_INTERVAL_MS = 350;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;

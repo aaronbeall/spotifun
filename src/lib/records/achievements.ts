@@ -79,7 +79,7 @@ const ACHIEVEMENTS: AchievementSpec[] = [
   {
     id: 'back-again',
     title: 'Back again',
-    detail: 'Open Spotifun on two different days.',
+    detail: 'Open MuseVibe on two different days.',
     group: 'visit',
     goal: 2,
     progress: journal => distinctDays(logins(journal)),
@@ -87,7 +87,7 @@ const ACHIEVEMENTS: AchievementSpec[] = [
   {
     id: 'regular',
     title: 'Regular',
-    detail: 'Open Spotifun on five different days.',
+    detail: 'Open MuseVibe on five different days.',
     group: 'visit',
     goal: 5,
     progress: journal => distinctDays(logins(journal)),
@@ -95,7 +95,7 @@ const ACHIEVEMENTS: AchievementSpec[] = [
   {
     id: 'after-hours',
     title: 'After hours',
-    detail: 'Use Spotifun between 10pm and 5am.',
+    detail: 'Use MuseVibe between 10pm and 5am.',
     group: 'visit',
     goal: 1,
     progress: afterHours,

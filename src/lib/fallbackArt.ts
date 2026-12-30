@@ -3,7 +3,7 @@
 export const PLACEHOLDER_ARTIST_PATH = '/placeholders/artist.jpg';
 export const PLACEHOLDER_TRACK_PATH = '/placeholders/track.jpg';
 
-export const FALLBACK_CREDIT = 'Spotifun placeholder art';
+export const FALLBACK_CREDIT = 'MuseVibe placeholder art';
 
 export function hashString(value: string): number {
   let hash = 2166136261;

@@ -4,7 +4,7 @@
 
 ### Genre-to-Trait Mapping System
 
-Spotifun uses a VACRS (Valence, Arousal, Complexity, Rawness, Social Presence) model to map genres to personality traits. The original implementation consisted of two main files that have now been replaced:
+MuseVibe uses a VACRS (Valence, Arousal, Complexity, Rawness, Social Presence) model to map genres to personality traits. The original implementation consisted of two main files that have now been replaced:
 
 1. **`src/utils/genreProfiles.ts`** (deprecated, removed) - 16 core genre profiles with aliases
    - Pop, Rock, Classical, Jazz, Electronic, Hip-Hop, Metal, Punk, Ambient, Folk, R&B, Country, Blues, Reggae, Experimental, Indie

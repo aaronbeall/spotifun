@@ -33,7 +33,7 @@ export function ConsentNotice() {
       <p className="flex items-start gap-2">
         <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
         <span>
-          Can Spotifun count which cards and views get poked at? It uses Google Analytics cookies and never sends your songs.{' '}
+          Can MuseVibe count which cards and views get poked at? It uses Google Analytics cookies and never sends your songs.{' '}
           <Link href="/about#privacy" className="text-violet-300 underline decoration-violet-300/40 underline-offset-2">Details</Link>
         </span>
       </p>
