@@ -87,6 +87,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     demo ? { id: LIKED_SONGS_ID, name: 'Loved Tracks' } : PLAYLIST_PLACEHOLDER,
   );
   const [likedSongsNeedsReconnect, setLikedSongsNeedsReconnect] = useState(false);
+  const [leavingForConnect, setLeavingForConnect] = useState(false);
   const [showAllArtists, setShowAllArtists] = useState(false);
   const [showAllTracks, setShowAllTracks] = useState(false);
   const [showAllGenres, setShowAllGenres] = useState(false);
@@ -195,7 +196,8 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     ]);
 
     if (userResponse.status === 401 && !demo) {
-      router.push('/connect');
+      setLeavingForConnect(true);
+      router.replace('/connect');
       return;
     }
 
@@ -435,7 +437,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     [demo],
   );
 
-  if (isInitialLoading) {
+  if (isInitialLoading || leavingForConnect) {
     return <ListeningLoader demo={demo} />;
   }
 
@@ -461,7 +463,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
         <div className="text-center max-w-md">
           <h2 className="text-2xl font-bold text-white mb-4">Unable to load your data</h2>
           <p className="text-gray-300 mb-6">
-            We couldn&apos;t load your ListenBrainz history. Please try refreshing the page or connect again.
+            We couldn&apos;t load your ListenBrainz history. Refresh the page to try again.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button

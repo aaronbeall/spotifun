@@ -19,9 +19,10 @@ function ConnectContent() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/user')
-      .then(response => {
-        if (!cancelled && response.ok) window.location.replace('/dashboard');
+    fetch('/api/auth/session')
+      .then(response => (response.ok ? response.json() : { signedIn: false }))
+      .then((session: { signedIn?: boolean }) => {
+        if (!cancelled && session.signedIn) window.location.replace('/dashboard');
       })
       .finally(() => {
         if (!cancelled) setChecking(false);

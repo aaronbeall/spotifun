@@ -4,6 +4,7 @@ import {
   OAUTH_STATE_COOKIE,
   OAUTH_VERIFIER_COOKIE,
   appOrigin,
+  clearOAuthCookies,
   clearSessionCookies,
   setSessionCookies,
 } from '@/lib/session';
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   const fail = (reason: string) => {
     const response = NextResponse.redirect(`${origin}/connect?error=${reason}`);
-    clearSessionCookies(response);
+    clearOAuthCookies(response);
     return response;
   };
 
