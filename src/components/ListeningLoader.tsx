@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Award, ChevronDown, Sparkles } from 'lucide-react';
+import { Award, ChevronDown, Sparkles, User } from 'lucide-react';
+import type { UserProfile } from '@/types';
 
 type Harmonic = {
   amp: number;
@@ -293,6 +294,21 @@ function startStringPad(audio: AudioContext): StringVoice {
 export function ListeningLoader({ demo = false }: { demo?: boolean }) {
   const pathRefs = useRef<Array<SVGPathElement | null>>([]);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const endpoint = demo ? '/api/demo/user' : '/api/user';
+    fetch(endpoint)
+      .then(response => (response.ok ? response.json() : null))
+      .then((data: UserProfile | null) => {
+        if (!cancelled && data?.display_name) setUser(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [demo]);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -463,11 +479,29 @@ export function ListeningLoader({ demo = false }: { demo?: boolean }) {
               aria-hidden
             >
               <div className="flex items-center gap-2 rounded-full sm:pr-2 py-0.5">
-                <div className="w-8 h-8 rounded-full bg-green-900/30 border-2 border-green-500 flex items-center justify-center shrink-0" />
-                {demo && (
-                  <span className="text-sm text-gray-200 hidden sm:inline">Sam</span>
+                {user?.images?.[0]?.url ? (
+                  <div className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-green-500 shrink-0">
+                    <Image
+                      src={user.images[0].url}
+                      alt=""
+                      fill
+                      className="object-cover"
+                      sizes="32px"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-green-900/30 border-2 border-green-500 flex items-center justify-center shrink-0">
+                    <User className="w-4 h-4 text-green-400" />
+                  </div>
                 )}
-                <ChevronDown className="w-3.5 h-3.5 text-gray-400 hidden sm:inline" />
+                {(user?.display_name || demo) && (
+                  <>
+                    <span className="text-sm text-gray-200 hidden sm:inline">
+                      {(user?.display_name ?? 'Sam Pling').split(' ')[0]}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-400 hidden sm:inline" />
+                  </>
+                )}
               </div>
             </div>
           </div>
