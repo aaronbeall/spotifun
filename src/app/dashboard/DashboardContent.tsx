@@ -7,6 +7,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Award, BarChart3, BookOpen, ChevronDown, Coffee, History, LayoutGrid, Library, Mail, Medal, Star, TrendingUp, Users, Clock, Headphones, LogOut, Settings, User, Info, Sparkles } from 'lucide-react';
 import { formatDuration, formatNumber, getGenreColorMap, getGenreColorClass } from '@/utils';
 import Image from 'next/image';
+import { SITE_WORDMARK } from '@/lib/site';
 import FunStats from '@/components/features/FunStats';
 import TimeRangeToggle from '@/components/TimeRangeToggle';
 import Rankings from '@/components/features/Rankings';
@@ -532,18 +533,18 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       <div className="bg-gray-800 shadow-lg border-b border-gray-700 sticky top-0 z-40">
         <div className="container mx-auto px-3 py-2.5 sm:px-4 sm:py-4">
           <div className="flex items-center gap-2 sm:gap-4">
-            <Link href="/" aria-label="Spotifun home" className="flex items-center gap-3 shrink-0">
+            <Link href="/" aria-label="MuseVibe home" className="flex items-center gap-3 shrink-0">
               <div className="relative w-9 h-9 sm:w-10 sm:h-10">
                 <Image
-                  src="/logo.png"
+                  src="/musevibe-logo.png"
                   alt=""
                   fill
                   className="object-contain"
                   sizes="40px"
                 />
               </div>
-              <span className="hidden sm:inline text-2xl font-black italic lowercase tracking-tight text-violet-400">
-                Spotifun
+              <span className="hidden sm:inline text-2xl font-black tracking-tight text-violet-300">
+                {SITE_WORDMARK}
               </span>
             </Link>
 
@@ -629,7 +630,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                     </DropdownMenu.Item>
                     <DropdownMenu.Item asChild>
                       <a
-                        href="mailto:support@metamodernmonkey.com?subject=Spotifun%20feedback"
+                        href="mailto:support@metamodernmonkey.com?subject=MuseVibe%20feedback"
                         className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors cursor-pointer outline-none"
                       >
                         <Mail className="w-4 h-4" />

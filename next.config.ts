@@ -9,7 +9,7 @@ function canonicalHostRedirects() {
   const site = process.env.NEXT_PUBLIC_SITE_URL;
   if (!site) return [];
   const canonical = new URL(site);
-  const aliases = [`www.${canonical.host}`, 'spotifun.vercel.app'].filter(host => host !== canonical.host);
+  const aliases = [...new Set([`www.${canonical.host}`, 'spotifun.app', 'www.spotifun.app', 'spotifun.vercel.app'])].filter(host => host !== canonical.host);
   return aliases.map(host => ({
     source: '/:path*',
     has: [{ type: 'host' as const, value: host }],

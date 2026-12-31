@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🎵 Spotifun Development Environment Setup"
+echo "🎵 MuseVibe Development Environment Setup"
 echo "=========================================="
 echo ""
 

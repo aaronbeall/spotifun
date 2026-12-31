@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { trackShare } from '@/lib/analytics';
+import { SITE_BRAND_URL, SITE_WORDMARK } from '@/lib/site';
 import { X } from 'lucide-react';
 import { ShareCardTemplate, ShareContent } from './ShareCardTemplate';
 import { ShareCardButton } from './ShareCardButton';
@@ -22,7 +23,7 @@ export function ShareModal({ content, onClose }: ShareModalProps) {
 
   if (!content) return null;
 
-  const filename = `spotifun-${content.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const filename = `musevibe-${content.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
   return (
     <div
@@ -46,8 +47,8 @@ export function ShareModal({ content, onClose }: ShareModalProps) {
           <ShareCardButton
             targetRef={cardRef}
             filename={filename}
-            title={`My ${content.eyebrow} — Spotifun`}
-            text={`Check out my ${content.title} on Spotifun!`}
+            title={`My ${content.eyebrow} — ${SITE_WORDMARK}`}
+            text={`Check out my ${content.title} on MuseVibe! Discover yours at ${SITE_BRAND_URL}`}
             className="!bg-white/10 !border-white/20"
             onResult={result => trackShare(result, content.eyebrow)}
           />

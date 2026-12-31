@@ -499,7 +499,7 @@ export function VibeGlobe({ className }: VibeGlobeProps) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="A spinning globe covered in Spotifun's fifteen vibe paintings"
+        aria-label="A spinning globe covered in MuseVibe's fifteen vibe paintings"
         className="block h-full w-full touch-pan-y cursor-grab active:cursor-grabbing"
       />
       <canvas ref={overlayRef} aria-hidden className="pointer-events-none absolute -inset-[30%] h-[160%] w-[160%]" />

@@ -1,11 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { SITE_DESCRIPTION, SITE_NAME } from '@/lib/site';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Spotifun',
-    short_name: 'Spotifun',
-    description: 'Get nerdy about your listening: vibes, genre maps, a listener persona and silly badges.',
+    name: SITE_NAME,
+    short_name: SITE_NAME,
+    description: SITE_DESCRIPTION,
     // Signed-in listeners land on their profile; anyone else is sent home by the dashboard.
     start_url: '/dashboard?source=pwa',
     scope: '/',

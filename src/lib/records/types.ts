@@ -1,5 +1,5 @@
 /**
- * Local journal of what one signed-in ListenBrainz account has done in Spotifun on this browser.
+ * Local journal of what one signed-in ListenBrainz account has done in MuseVibe on this browser.
  * Another account on the same browser has its own journal. The shapes are plain records so a
  * later shared backend can accept the same writes.
  */

@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the improvements made to the genre classification system in Spotifun, addressing issues with thin/missing genres and flat trait scores.
+This document describes the improvements made to the genre classification system in MuseVibe, addressing issues with thin/missing genres and flat trait scores.
 
 ## Problems Addressed
 

@@ -1,10 +1,10 @@
-# 🚀 Spotifun Deployment Guide
+# 🚀 MuseVibe Deployment Guide
 
-This guide covers deploying Spotifun to Vercel, the recommended hosting platform for Next.js applications.
+This guide covers deploying MuseVibe to Vercel, the recommended hosting platform for Next.js applications.
 
 ## 📋 Prerequisites
 
-- GitHub repository with Spotifun code
+- GitHub repository with MuseVibe code
 - MetaBrainz account, with an OAuth application for ListenBrainz sign-in
 - Vercel account (free)
 
@@ -122,22 +122,21 @@ Your MetaBrainz application must have:
 - **App Name**: Any name you choose
 - **Redirect URIs**: Must match `METABRAINZ_REDIRECT_URI` exactly, including `/api/auth/listenbrainz/callback`
 
-## 🌐 Production domain: spotifun.app
+## 🌐 MuseVibe domain migration (planned: musevibe.me)
 
-The domain is registered at Porkbun and served by Vercel.
+The brand can ship on the current production domain, `spotifun.app`, before the new domain is configured. Do not change production URLs or redirects until the new domain is ready.
 
-1. **Vercel → Project → Settings → Domains**: add `spotifun.app` and `www.spotifun.app`. Set `www` to redirect (308) to `spotifun.app`.
-2. **Porkbun → Domain Management → spotifun.app → DNS**: delete the default parking records, then add the records Vercel shows. Usually:
-   - `A` record, host blank (apex), answer `76.76.21.21`
-   - `CNAME` record, host `www`, answer `cname.vercel-dns.com`
-   Vercel's Domains page shows the exact values for your project; use those if they differ.
-3. Wait for Vercel to show both domains as **Valid Configuration** and issue the certificate.
-4. **Vercel → Settings → Environment Variables (Production)**:
-   - `NEXT_PUBLIC_SITE_URL = https://spotifun.app`
-   - `APP_URL = https://spotifun.app`
-   - `METABRAINZ_REDIRECT_URI = https://spotifun.app/api/auth/listenbrainz/callback`
-5. **MetaBrainz → Applications → your app**: add `https://spotifun.app/api/auth/listenbrainz/callback` and save. Keep the old URI until the new one works.
-6. Redeploy production. Once `NEXT_PUBLIC_SITE_URL` is set, `next.config.ts` also sends `www.spotifun.app` and `spotifun.vercel.app` to `https://spotifun.app`.
+1. Confirm ownership of `musevibe.me` and add `musevibe.me` and `www.musevibe.me` to the existing Vercel project.
+2. Set the DNS records specified by Vercel; wait for valid configuration and TLS certificates.
+3. In MetaBrainz application settings, rename the display name to MuseVibe and register `https://musevibe.me/api/auth/listenbrainz/callback`. Keep the existing redirect URI registered during the transition.
+4. Set production environment variables together and redeploy:
+   - `NEXT_PUBLIC_SITE_URL=https://musevibe.me`
+   - `APP_URL=https://musevibe.me`
+   - `METABRAINZ_REDIRECT_URI=https://musevibe.me/api/auth/listenbrainz/callback`
+5. Verify fresh sign-in, the dashboard, share URLs, PWA installation and analytics on the new host.
+6. The canonical-host redirect configuration will then direct the old `spotifun.app`, `www.spotifun.app` and `spotifun.vercel.app` hosts to the new canonical origin. Keep the old domains attached to Vercel so old links continue to work.
+
+**Browser data:** A name-only rebrand on the existing origin preserves the existing local storage keys, IndexedDB journal and manifest ID. Moving to a different domain is a separate migration: cookies, consent choices, achievements and other browser-local data are origin-bound and do not transfer automatically. Listeners will need to sign in again. Before cutting over, decide whether to implement an explicit journal export/import or communicate the reset to existing listeners. Do not attempt to transfer authentication cookies between origins.
 
 ## 🎉 Post-Deployment
 

@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { SITE_DOMAIN, SITE_WORDMARK } from '@/lib/site';
 import { RarityBadge } from './RarityBadge';
 
 export interface ShareContent {
@@ -52,9 +53,9 @@ export function ShareCardTemplate({ content }: ShareCardTemplateProps) {
       {/* Brand header */}
       <div className={`relative z-10 flex items-center justify-between px-10 ${showTitle ? 'pt-8' : 'pt-5'}`}>
         <div className="flex items-center gap-2.5">
-          <img src="/logo.png" alt="" className="w-8 h-8 object-contain" />
-          <span className="text-xl font-black italic lowercase tracking-tight text-violet-400">
-            spotifun
+          <img src="/musevibe-logo.png" alt="" className="w-8 h-8 object-contain" />
+          <span className="text-xl font-black tracking-tight text-violet-300">
+            {SITE_WORDMARK}
           </span>
         </div>
         <span className="text-xs font-medium text-white/30">
@@ -108,8 +109,8 @@ export function ShareCardTemplate({ content }: ShareCardTemplateProps) {
       {/* Footer */}
       <div className={`relative z-10 mt-auto border-t border-white/10 px-10 text-center ${showTitle ? 'py-8' : 'py-5'}`}>
         <span className="text-sm text-white/40">
-          Discover your own music story on{' '}
-          <span className="font-bold italic lowercase text-violet-400">spotifun</span>
+          Discover your own music story at{' '}
+          <span className="font-bold text-violet-200">{SITE_DOMAIN}</span>
         </span>
       </div>
     </div>

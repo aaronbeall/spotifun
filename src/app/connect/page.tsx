@@ -8,7 +8,7 @@ import { ListenBrainzGuide, ListenBrainzLinks } from '@/components/ListenBrainzG
 const ERRORS: Record<string, string> = {
   access_denied: 'ListenBrainz sign-in was cancelled. You can try again whenever you want.',
   auth_failed: 'Sign-in did not finish. Try connecting again.',
-  not_configured: 'This Spotifun install is missing its ListenBrainz sign-in keys. The site owner needs to add them before anyone can connect.',
+  not_configured: 'This MuseVibe install is missing its ListenBrainz sign-in keys. The site owner needs to add them before anyone can connect.',
   no_listenbrainz: 'That MetaBrainz login worked, but ListenBrainz does not have a profile for it yet. Open ListenBrainz once, then come back.',
 };
 
@@ -33,12 +33,11 @@ function ConnectContent() {
   return (
     <div className="min-h-screen bg-gray-950 px-4 py-12 text-white sm:px-6">
       <div className="mx-auto max-w-xl">
-        <Link href="/" className="text-sm text-gray-400 hover:text-white">Back to Spotifun</Link>
+        <Link href="/" className="text-sm text-gray-400 hover:text-white">Back to MuseVibe</Link>
         <p className="mt-8 text-xs font-semibold uppercase tracking-widest text-violet-300">Connect</p>
-        <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight">Spotify to ListenBrainz to Spotifun</h1>
+        <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight">Connect your listening history</h1>
         <p className="mt-4 text-lg leading-relaxed text-gray-300">
-          Spotifun reads a ListenBrainz history. Sign in with ListenBrainz and the profile opens on that account.
-          Spotify still has the songs. A small public app no longer gets an easy way to read them.
+          MuseVibe turns your ListenBrainz history into a personal music profile. Keep listening where you already do, record your plays with ListenBrainz, then sign in here.
         </p>
 
         {error && (

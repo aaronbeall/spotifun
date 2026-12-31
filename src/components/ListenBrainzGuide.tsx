@@ -21,7 +21,7 @@ const STEPS: { title: ReactNode; body: ReactNode; key: string }[] = [
   {
     key: 'spotify',
     title: <>Keep listening on <ExtLink href={SPOTIFY_URL}>Spotify</ExtLink></>,
-    body: <>Spotifun does not replace <ExtLink href={SPOTIFY_URL}>Spotify</ExtLink>. Play music the way you already do.</>,
+    body: <>MuseVibe does not replace <ExtLink href={SPOTIFY_URL}>Spotify</ExtLink>. Play music the way you already do.</>,
   },
   {
     key: 'listenbrainz',
@@ -35,7 +35,7 @@ const STEPS: { title: ReactNode; body: ReactNode; key: string }[] = [
   {
     key: 'signin',
     title: 'Sign in here',
-    body: 'Use the same ListenBrainz account. Spotifun reads that history and builds the profile. There is no username to type.',
+    body: 'Use the same ListenBrainz account. MuseVibe reads that history and builds the profile. There is no username to type.',
   },
 ];
 

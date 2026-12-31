@@ -8,7 +8,7 @@ import { RarityBadge } from '@/components/RarityBadge';
 export const metadata: Metadata = {
   title: 'VACRS and personas',
   alternates: { canonical: '/about/vacrs' },
-  description: 'How Spotifun scores music on five traits, then snaps two of them plus four listening facts into one of 64 personas.',
+  description: 'How MuseVibe scores music on five traits, then snaps two of them plus four listening facts into one of 64 personas.',
 };
 
 const STEPS = [

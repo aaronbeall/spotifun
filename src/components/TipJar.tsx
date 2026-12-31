@@ -87,7 +87,7 @@ export function TipNudge({ enabled = true }: { enabled?: boolean }) {
             <div className="text-sm text-gray-300">
               <p className="font-semibold text-white">Back for more, huh?</p>
               <p className="mt-1 leading-relaxed">
-                Spotifun is one person, a monkey, and a server bill. If it&apos;s made you grin, a coffee keeps the vibes flowing.
+                MuseVibe is one person, a monkey, and a server bill. If it&apos;s made you grin, a coffee keeps the vibes flowing.
               </p>
             </div>
           </div>

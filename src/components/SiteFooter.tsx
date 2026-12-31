@@ -37,9 +37,9 @@ export function SiteFooter() {
           . All rights reserved.
         </p>
         <p className="max-w-2xl text-xs leading-relaxed">
-          Spotifun is an independent project. Listening history comes from ListenBrainz, and genre tags come from MusicBrainz.
+          MuseVibe is an independent project. Listening history comes from ListenBrainz, and genre tags come from MusicBrainz.
           Album covers come from the Cover Art Archive. Artist and genre photos come from Wikidata and Wikimedia Commons.
-          Spotify is a trademark of Spotify AB. Spotifun is not affiliated with Spotify, ListenBrainz, or MetaBrainz.
+          Spotify is a trademark of Spotify AB. MuseVibe is not affiliated with Spotify, ListenBrainz, or MetaBrainz.
         </p>
         <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
           {LINKS.map(link => (
