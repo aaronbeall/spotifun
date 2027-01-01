@@ -20,9 +20,19 @@ interface RankingsProps {
 }
 
 export default function Rankings({ stats, demo = false, onShare }: RankingsProps) {
-  const current = useMemo(() => currentViewSnapshot(stats), [stats]);
+  const baseCurrent = useMemo(() => currentViewSnapshot(stats), [stats]);
   const [eras, setEras] = useState<EraSnapshot[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [rangePlaysPerDay, setRangePlaysPerDay] = useState<number | null>(null);
+  const isTopMode = stats.mode === 'topArtists' || stats.mode === 'topTracks';
+  const current = useMemo(() => ({
+    ...baseCurrent,
+    playsPerDay: stats.mode === 'recent'
+      ? baseCurrent.playsPerDay
+      : isTopMode
+        ? rangePlaysPerDay
+        : null,
+  }), [baseCurrent, isTopMode, rangePlaysPerDay, stats.mode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +55,33 @@ export default function Rankings({ stats, demo = false, onShare }: RankingsProps
     };
   }, [demo]);
 
+  useEffect(() => {
+    if (!isTopMode) {
+      setRangePlaysPerDay(null);
+      return;
+    }
+    const era = eras?.find(item => item.timeRange === stats.timeRange);
+    if (era) {
+      setRangePlaysPerDay(era.playsPerDay);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${demo ? '/api/demo' : '/api'}/stats/activity?range=${stats.timeRange}`)
+      .then(response => {
+        if (!response.ok) throw new Error('activity failed');
+        return response.json() as Promise<{ playsPerDay: number | null }>;
+      })
+      .then(data => {
+        if (!cancelled) setRangePlaysPerDay(data.playsPerDay);
+      })
+      .catch(() => {
+        if (!cancelled) setRangePlaysPerDay(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demo, eras, isTopMode, stats.timeRange]);
+
   const shift = eras ? readShift(current, eras, stats) : null;
 
   return (
@@ -56,8 +93,8 @@ export default function Rankings({ stats, demo = false, onShare }: RankingsProps
             You, over time
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-gray-400">
-            The diamond is the source selected above. The dots are your top tracks and top artists in each
-            time range.
+            The diamond is the source selected above. The dots are your top tracks and top artists for this month,
+            this year, and all time. Plays per day uses the listens in each of those periods.
           </p>
         </div>
         {onShare && shift && eras && (

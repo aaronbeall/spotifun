@@ -4,6 +4,8 @@ import { formatNumber, formatDuration, getGenreColorClass } from "@/utils";
 import { analyzePopularity } from "@/utils/popularity";
 import { MusicVibes } from "./MusicVibes";
 import { StatCard } from './StatCard';
+import { PLAY_LIMIT_OPTIONS } from '@/lib/timeRanges';
+import { playsPerDay } from '@/utils/playsPerDay';
 
 
 interface RecentlyPlayedProps {
@@ -14,8 +16,7 @@ interface RecentlyPlayedProps {
 }
 
 export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, onPlayLimitChange }: RecentlyPlayedProps) {
-  // Calculate average plays per day (assuming 30 days for the time range)
-  const avgPlaysPerDay = Math.round(stats.overview.totalPlays / 30);
+  const avgPlaysPerDay = playsPerDay(stats.recentlyPlayed);
 
   const popularity = analyzePopularity(stats.tracks.map(track => track.track));
 
@@ -35,7 +36,7 @@ export default function RecentlyPlayed({ stats, isLoadingTimeRange, playLimit, o
                     Recently Played
                   </h2>
                   <div className="flex items-center gap-2">
-                    {[50, 25, 10, 5].map((limit) => (
+                    {PLAY_LIMIT_OPTIONS.map((limit) => (
                       <button
                         key={limit}
                         onClick={() => onPlayLimitChange(limit)}

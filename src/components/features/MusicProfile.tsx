@@ -11,6 +11,11 @@ import { getMetricDescription } from '@/utils/metricDescriptions';
 import { noteApiCall } from '@/lib/records/observe';
 import { defaultPlaylistSelection, lovedTracksAreOffered } from '@/lib/playlistOffer';
 import { artistOutboundUrl, genreOutboundUrl, trackOutboundUrl } from '@/lib/outboundLinks';
+import type { PlayWindow } from '@/lib/timeRanges';
+import { StatsNotReady } from '@/components/StatsNotReady';
+import TimeRangeToggle from '@/components/TimeRangeToggle';
+import PlayWindowToggle from '@/components/PlayWindowToggle';
+import { playsPerDay } from '@/utils/playsPerDay';
 
 const DATA_MODES = [
   { id: 'recent' as const, label: 'Recently Played', icon: Clock },
@@ -18,20 +23,11 @@ const DATA_MODES = [
   { id: 'topTracks' as const, label: 'Top Tracks', icon: Music },
 ] as const;
 
-const PLAY_LIMITS = [50, 25, 10, 5] as const;
-
-// Time ranges for Top modes
-const TOP_RANGES: { value: TimeRange; label: string }[] = [
-  { value: 'short_term', label: '4 Weeks' },
-  { value: 'medium_term', label: '6 Months' },
-  { value: 'long_term', label: 'All Time' },
-];
-
 interface MusicProfileProps {
   stats: Stats;
   isLoadingTimeRange: boolean;
-  playLimit: number;
-  onPlayLimitChange: (limit: number) => void;
+  playLimit: PlayWindow;
+  onPlayLimitChange: (limit: PlayWindow) => void;
   timeRange: TimeRange;
   onTimeRangeChange: (range: TimeRange) => void;
   dataMode: DataMode;
@@ -100,7 +96,7 @@ export default function MusicProfile({
   stats, 
   isLoadingTimeRange, 
   playLimit, 
-  onPlayLimitChange, 
+  onPlayLimitChange,
   timeRange,
   onTimeRangeChange,
   dataMode,
@@ -134,7 +130,6 @@ export default function MusicProfile({
     : dataMode === 'topTracks'
     ? 'Loading top tracks'
     : 'Loading recently played';
-  const limitIndex = Math.max(0, PLAY_LIMITS.indexOf(playLimit as typeof PLAY_LIMITS[number]));
   const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false);
   const [playlistMenu, setPlaylistMenu] = useState<{
     status: 'idle' | 'loading' | 'ready' | 'error';
@@ -185,7 +180,7 @@ export default function MusicProfile({
   const { avgMetric, avgMetricLabel, uniquenessDescription, totalListeningLabel } = useMemo(() => {
     if (displayedMode === 'recent') {
       return {
-        avgMetric: Math.round(stats.overview.totalPlays / 30),
+        avgMetric: playsPerDay(stats.recentlyPlayed),
         avgMetricLabel: 'plays per day',
         uniquenessDescription: `${Math.round((stats.overview.uniqueTracks / Math.max(stats.overview.totalPlays, 1)) * 100)}% unique`,
         totalListeningLabel: 'of these tracks'
@@ -205,7 +200,7 @@ export default function MusicProfile({
       uniquenessDescription: `${stats.overview.uniqueTracks} tracks`,
       totalListeningLabel: 'total duration'
     };
-  }, [displayedMode, stats.overview]);
+  }, [displayedMode, stats.overview, stats.recentlyPlayed]);
 
   const popularity = analyzePopularity(stats.tracks.map(track => track.track));
 
@@ -343,44 +338,29 @@ export default function MusicProfile({
             )}
 
             {isTopMode ? (
-              <div className="inline-flex items-center gap-0.5 bg-white/[0.03] rounded-full p-0.5">
-                {TOP_RANGES.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    onClick={() => onTimeRangeChange(value)}
-                    disabled={isLoadingTimeRange}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                      value === timeRange ? 'bg-white/10 text-white/70' : 'text-white/35 hover:text-white/60'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <TimeRangeToggle
+                value={timeRange}
+                onChange={onTimeRangeChange}
+                disabled={isLoadingTimeRange}
+                compact
+              />
             ) : isPlaylistMode ? (
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/[0.03] text-[11px] font-medium text-white/50">
                 {playlistCountLabel}
               </span>
             ) : (
-              <div className="inline-flex items-center gap-0.5 bg-white/[0.03] rounded-full p-0.5">
-                {PLAY_LIMITS.map((limit, i) => (
-                  <button
-                    key={limit}
-                    onClick={() => onPlayLimitChange(limit)}
-                    disabled={isLoadingTimeRange}
-                    className={`w-6 h-6 rounded-full text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                      i === limitIndex ? 'bg-white/10 text-white/70' : 'text-white/35 hover:text-white/60'
-                    }`}
-                  >
-                    {limit}
-                  </button>
-                ))}
-              </div>
+              <PlayWindowToggle
+                value={playLimit}
+                onChange={onPlayLimitChange}
+                disabled={isLoadingTimeRange}
+              />
             )}
 
-            <span className="flex items-center gap-1.5 text-xs text-white/40 shrink-0">
-              <Clock className="w-3.5 h-3.5" />
-              {formatDuration(stats.overview.totalDuration)} {totalListeningLabel}
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/40 shrink-0">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                {formatDuration(stats.overview.totalDuration)} {totalListeningLabel}
+              </span>
             </span>
 
             <div className="flex items-center gap-3 ml-auto">
@@ -405,6 +385,12 @@ export default function MusicProfile({
 
         <div className="relative" aria-busy={isLoadingTimeRange}>
           <div className={isLoadingTimeRange ? 'opacity-70 pointer-events-none select-none transition-opacity' : 'transition-opacity'}>
+            {isTopMode && stats.statsCalculated === false ? (
+              <div className="mb-6">
+                <StatsNotReady timeRange={timeRange} onShowAllTime={() => onTimeRangeChange('all_time')} />
+              </div>
+            ) : (
+            <>
             <div className="mb-6">
               <WrappedMusicProfile
                 stats={stats}
@@ -554,6 +540,8 @@ export default function MusicProfile({
               }))}
           />
             </div>
+            </>
+            )}
           </div>
           {isLoadingTimeRange && (
             <div className="absolute inset-x-0 top-4 z-20 flex justify-center pointer-events-none">

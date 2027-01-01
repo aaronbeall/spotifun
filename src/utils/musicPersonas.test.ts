@@ -37,8 +37,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -75,8 +78,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -113,8 +119,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -151,8 +160,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -195,8 +207,11 @@ describe('computePersonaInput', () => {
       })) as unknown as Stats['artists'],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -239,8 +254,11 @@ describe('computePersonaInput', () => {
       })) as unknown as Stats['artists'],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -278,8 +296,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -317,8 +338,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -355,8 +379,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -395,8 +422,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -433,8 +463,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -471,8 +504,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);
@@ -509,8 +545,11 @@ describe('computePersonaInput', () => {
       artists: [],
       topArtists: [],
       topGenres: [],
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       mode: 'recent',
+      statsCalculated: true,
+      hasOlderPlays: false,
+      hasNewerPlays: false,
     };
     
     const result = computePersonaInput(stats);

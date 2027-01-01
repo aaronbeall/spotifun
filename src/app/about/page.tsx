@@ -46,13 +46,14 @@ export default function AboutPage() {
         <h2 className="text-xl font-semibold text-white">What you can look at</h2>
         <p>
           After you connect, the dashboard can describe recent listens, top artists, top tracks, Loved Tracks,
-          or a ListenBrainz playlist. The same cards follow that choice:
+          or a ListenBrainz playlist. Top lists use ListenBrainz ranges: this week, last week, this month,
+          last month, this year, last year, and all time. The same cards follow that choice:
           artists, tracks, genres, popularity, a trait spectrum, a vibe, and a persona.
         </p>
         <p>
           Music Story maps the view you have open: the persona, replays, streaks, deep cuts, and how many
-          years the songs span. A separate comparison sets that view next to your top artists across a month,
-          about six months, and all time. There is no global leaderboard.
+          years the songs span. A separate comparison sets that view next to your top artists across this month,
+          this year, and all time. There is no global leaderboard.
         </p>
       </section>
 

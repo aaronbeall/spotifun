@@ -1,5 +1,7 @@
 import { EraSnapshot, Stats, TimeRange } from '@/types';
+import { timeRangePhrase } from '@/lib/timeRanges';
 import { calculateWeightedVACRSScore } from './musicClassification';
+import { playsPerDay } from './playsPerDay';
 import { getUserPersona, personaPortraitSrc } from './musicPersonas';
 
 export type StoryKind =
@@ -69,6 +71,8 @@ export interface ViewSnapshot {
   genreDiversity: number;
   valence: number;
   arousal: number;
+  /** Plays per day for the open view. Null when that view has no listen window. */
+  playsPerDay: number | null;
   /** False when the open view has no songs or artists to plot. */
   plot: boolean;
 }
@@ -490,11 +494,7 @@ export function viewScope(stats: Stats): string {
     const n = stats.recentlyPlayed.length;
     return `In these ${n} recent ${n === 1 ? 'play' : 'plays'}`;
   }
-  const range = stats.timeRange === 'short_term'
-    ? 'last 4 weeks'
-    : stats.timeRange === 'long_term'
-      ? 'several-year list'
-      : 'last 6 months';
+  const range = timeRangePhrase(stats.timeRange);
   return stats.mode === 'topArtists' ? `In your ${range} artists` : `In your ${range} tracks`;
 }
 
@@ -617,14 +617,13 @@ export function currentViewSnapshot(stats: Stats): ViewSnapshot {
     genreDiversity: stats.overview.genreDiversity,
     valence: weighted.valence,
     arousal: weighted.arousal,
+    playsPerDay: stats.mode === 'recent' ? playsPerDay(stats.recentlyPlayed) : null,
     plot: hasMusic(stats),
   };
 }
 
 function baselineNoun(range: TimeRange): string {
-  if (range === 'short_term') return 'your top artists from about the last 4 weeks';
-  if (range === 'medium_term') return 'your top artists from about the last 6 months';
-  return 'your top artists across several years';
+  return `your top artists from ${timeRangePhrase(range)}`;
 }
 
 function leanPhrase(metric: ShiftMetric, delta: number): string {
@@ -644,7 +643,7 @@ export function readShift(current: ViewSnapshot, eras: EraSnapshot[], stats: Sta
   if (populated.length === 0) return null;
 
   const sameRange = stats.mode === 'topArtists' || stats.mode === 'topTracks' ? stats.timeRange : null;
-  const preferred = sameRange === 'long_term' ? 'short_term' : 'long_term';
+  const preferred = sameRange === 'all_time' ? 'this_month' : 'all_time';
   const baseline = populated.find(era => era.timeRange === preferred)
     ?? populated.find(era => era.timeRange !== sameRange)
     ?? populated[0];

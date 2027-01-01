@@ -157,6 +157,11 @@ export const HOMEPAGE_ARTIST_ART: Record<string, HomepageArtwork> = {
 };
 
 export const HOMEPAGE_ALBUM_ART: Record<string, HomepageArtwork> = {
+  "newjeans|new jeans": {
+    url: "https://coverartarchive.org/release-group/cad0949d-e2cc-4794-b4f0-1439907c1cbe/front-250",
+    credit: "Cover Art Archive",
+    source: "Cover Art Archive",
+  },
   "japanese breakfast|jubilee": {
     url: "https://coverartarchive.org/release-group/f4e55ff9-2fe6-417c-a631-f4cf528edc61/front-250",
     credit: "Cover Art Archive",

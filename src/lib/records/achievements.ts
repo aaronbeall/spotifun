@@ -135,10 +135,13 @@ const ACHIEVEMENTS: AchievementSpec[] = [
   {
     id: 'three-eras',
     title: 'Three eras',
-    detail: 'Open a profile for about 4 weeks, 6 months, and several years.',
+    detail: 'Open a profile for this month, this year, and all time.',
     group: 'look',
     goal: 3,
-    progress: journal => detailValues(results(journal), 'timeRange').size,
+    progress: journal => {
+      const seen = detailValues(results(journal), 'timeRange');
+      return ['this_month', 'this_year', 'all_time'].filter(range => seen.has(range)).length;
+    },
   },
   {
     id: 'first-name',

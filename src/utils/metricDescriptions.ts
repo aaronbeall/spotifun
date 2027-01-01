@@ -44,7 +44,7 @@ export const METRIC_DESCRIPTIONS: Record<string, string> = {
   'average-session': 'Average length of the tracks in this view. This is not the length of a listening session.',
   
   // Stat Card Metrics (MusicProfile)
-  'plays-per-day': 'Average number of plays per day over the past 30 days. Higher means more active listening.',
+  'plays-per-day': 'Average listens per day. Recent plays use the loaded listen timestamps. This month, this year, and all time use ListenBrainz listening activity for that period.',
   'track-uniqueness': 'What percentage of plays are unique tracks vs repeats. Higher means more variety; lower means more repetition.',
   'track-count-only': 'Total number of unique tracks without repetition context.',
   

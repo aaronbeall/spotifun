@@ -9,7 +9,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<Stats | { 
   try {
     const session = requireSession(request);
     const { searchParams } = new URL(request.url);
-    const { timeRange, limit, mode } = parseStatsParams(searchParams);
+    const { timeRange, limit, count, mode, maxTs, minTs } = parseStatsParams(searchParams);
     const source = createListenBrainzSource(session.username);
     const playlistId = searchParams.get('playlist') || LIKED_SONGS_ID;
     const playlist = mode === 'playlist'
@@ -19,6 +19,9 @@ export async function GET(request: NextRequest): Promise<NextResponse<Stats | { 
     const stats = applyArtworkFallbacks(await computeStats(source, {
       timeRange,
       limit,
+      count,
+      maxTs,
+      minTs,
       mode,
       playlist,
       includeDebug: process.env.NODE_ENV === 'development',

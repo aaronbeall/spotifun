@@ -99,7 +99,14 @@ export interface StatsOverview {
   genreCoverage?: number; // 0-1 scale: proportion of genre weight successfully classified
 }
 
-export type TimeRange = 'short_term' | 'medium_term' | 'long_term';
+export type TimeRange =
+  | 'this_week'
+  | 'week'
+  | 'this_month'
+  | 'month'
+  | 'this_year'
+  | 'year'
+  | 'all_time';
 export type DataMode = 'recent' | 'topArtists' | 'topTracks' | 'playlist';
 
 /** One time range, summarized so a view can be set next to the others. */
@@ -114,6 +121,8 @@ export interface EraSnapshot {
   arousal: number;
   artists: number;
   tracks: number;
+  /** Listens per day across this range, from listening-activity. Null when that range is not calculated. */
+  playsPerDay: number | null;
 }
 
 export interface ErasResponse {
@@ -182,6 +191,12 @@ export interface Stats {
   timeRange: TimeRange;
   topGenres: TopGenre[];
   mode: DataMode;
+  /** False when ListenBrainz returned 204 because this range is not calculated yet. */
+  statsCalculated: boolean;
+  /** True when older listens exist beyond this recent-play page. */
+  hasOlderPlays: boolean;
+  /** True when this recent-play page is not the newest page. */
+  hasNewerPlays: boolean;
   /** Present when `mode` is `playlist`. */
   playlist?: PlaylistAnalysis;
   /** Genre labels from this view that matched neither the taxonomy nor the mood vocabulary. */

@@ -10,7 +10,7 @@ const NOW = Date.parse('2026-11-02T12:00:00Z');
 
 async function homepageStats() {
   const stats = applyArtworkFallbacks(await computeStats(createDemoDataSource(NOW), {
-    timeRange: 'medium_term',
+    timeRange: 'this_month',
     limit: 50,
     mode: 'recent',
   }));
@@ -49,7 +49,7 @@ describe('homepage artwork', () => {
 
   it('fills a missing homepage image from a related cover or the new fallback', async () => {
     const stats = applyArtworkFallbacks(await computeStats(createDemoDataSource(NOW), {
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       limit: 50,
       mode: 'recent',
     }));
@@ -79,7 +79,7 @@ describe('homepage artwork', () => {
 
   it('keeps the demo catalog on generated placeholders for the live example path', async () => {
     const stats = applyArtworkFallbacks(await computeStats(createDemoDataSource(NOW), {
-      timeRange: 'medium_term',
+      timeRange: 'this_month',
       limit: 50,
       mode: 'recent',
     }));
