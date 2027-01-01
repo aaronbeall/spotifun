@@ -1,13 +1,11 @@
 import { calculateWeightedVACRSScore } from '@/utils/musicClassification';
 import { genreFamilySpread } from '@/utils/improvedClassification';
-import type { ListeningDataSource } from '@/lib/statsPipeline';
+import type { ListeningActivityResult, ListeningDataSource } from '@/lib/statsPipeline';
 import { EraSnapshot, ErasResponse, GenreStats, TimeRange } from '@/types';
+import { DEFAULT_LIST_COUNT, ERA_RANGES } from '@/lib/timeRanges';
+import { playsPerDayFromActivity } from '@/utils/playsPerDay';
 
-const RANGES: { timeRange: TimeRange; label: string }[] = [
-  { timeRange: 'short_term', label: 'This month' },
-  { timeRange: 'medium_term', label: 'About 6 months' },
-  { timeRange: 'long_term', label: 'All time' },
-];
+const RANGES = ERA_RANGES;
 
 function snapshot(
   timeRange: TimeRange,
@@ -52,23 +50,42 @@ function snapshot(
     arousal: vacrs.arousal,
     artists: artists.length,
     tracks: tracks.length,
+    playsPerDay: null,
   };
 }
 
-export async function computeEras(source: ListeningDataSource): Promise<ErasResponse> {
+export async function computeEras(source: ListeningDataSource, now: number = Date.now()): Promise<ErasResponse> {
   const artists: ListeningApi.ArtistObjectFull[][] = [];
   const tracks: ListeningApi.TrackObjectFull[][] = [];
   for (const range of RANGES) {
-    artists.push(await source.getTopArtists(range.timeRange, 50));
-    tracks.push(await source.getTopTracks(range.timeRange, 50));
+    artists.push((await source.getTopArtists(range.timeRange, DEFAULT_LIST_COUNT)).items);
+    tracks.push((await source.getTopTracks(range.timeRange, DEFAULT_LIST_COUNT)).items);
   }
   const enriched = await Promise.all(artists.map(list => source.enhanceArtists(list)));
+  const activity: ListeningActivityResult[] = [];
+  for (const range of RANGES) {
+    activity.push(await source.getListeningActivity(range.timeRange));
+  }
   return {
-    eras: RANGES.map((range, index) => snapshot(
-      range.timeRange,
-      range.label,
-      enriched[index],
-      tracks[index],
-    )),
+    eras: RANGES.map((range, index) => {
+      const era = snapshot(
+        range.timeRange,
+        range.label,
+        enriched[index],
+        tracks[index],
+      );
+      const listens = activity[index];
+      return {
+        ...era,
+        playsPerDay: listens.calculated
+          ? playsPerDayFromActivity(
+            listens.buckets,
+            range.timeRange,
+            now,
+            listens.toTs ? listens.toTs * 1000 : undefined,
+          )
+          : null,
+      };
+    }),
   };
 }

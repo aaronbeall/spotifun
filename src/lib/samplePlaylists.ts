@@ -214,8 +214,9 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
 
   const source: ListeningDataSource = {
     getRecentlyPlayed: async () => [],
-    getTopTracks: async () => [],
-    getTopArtists: async () => [],
+    getTopTracks: async () => ({ items: [], calculated: true }),
+    getTopArtists: async () => ({ items: [], calculated: true }),
+    getListeningActivity: async () => ({ buckets: [], calculated: true }),
     fetchArtistsByIds: async (artistIds) => {
       const found: Record<string, ListeningApi.ArtistObjectFull> = {};
       for (const artistId of artistIds) {
@@ -227,8 +228,8 @@ export async function statsForSamplePlaylist(id: string): Promise<Stats | null> 
   };
 
   const stats = await computeStats(source, {
-    timeRange: 'medium_term',
-    limit: 50,
+    timeRange: 'this_month',
+    limit: 25,
     mode: 'playlist',
     playlist: {
       id: playlist.id,

@@ -21,7 +21,7 @@ describe('evaluateAchievements', () => {
       kind: 'result',
       name: 'stats',
       ok: true,
-      detail: { mode: 'recent', timeRange: 'short_term' },
+      detail: { mode: 'recent', timeRange: 'this_week' },
     });
     await store.recordUnlocks([
       { kind: 'persona', key: 'hopper', name: 'The Playlist Hopper', color: '#ec4899', valence: 'positive', arousal: 'energetic' },
@@ -43,10 +43,10 @@ describe('evaluateAchievements', () => {
       activity: [
         { id: '1', userId: 'ada', at: at(1), kind: 'login', name: 'listenbrainz', ok: true, detail: {} },
         { id: '2', userId: 'ada', at: at(2), kind: 'login', name: 'listenbrainz', ok: true, detail: {} },
-        { id: '3', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'recent', timeRange: 'short_term' } },
-        { id: '4', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'topArtists', timeRange: 'medium_term' } },
-        { id: '5', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'topTracks', timeRange: 'long_term' } },
-        { id: '6', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'playlist', timeRange: 'long_term' } },
+        { id: '3', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'recent', timeRange: 'this_month' } },
+        { id: '4', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'topArtists', timeRange: 'this_year' } },
+        { id: '5', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'topTracks', timeRange: 'all_time' } },
+        { id: '6', userId: 'ada', at: at(1), kind: 'result', name: 'stats', ok: true, detail: { mode: 'playlist', timeRange: 'all_time' } },
       ],
     };
     const byId = new Map(evaluateAchievements(journal).map(view => [view.id, view]));

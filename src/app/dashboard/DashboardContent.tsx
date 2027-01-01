@@ -27,6 +27,8 @@ import { SectionJumpMenu, type SectionLink } from '@/components/SectionJumpMenu'
 import { ShareModal } from '@/components/ShareModal';
 import { topArtistsShare, topGenresShare, topTracksShare } from '@/components/shareLists';
 import { ListenBrainzEmptyState } from '@/components/ListenBrainzEmptyState';
+import { StatsNotReady } from '@/components/StatsNotReady';
+import { DEFAULT_PLAY_LIMIT, DEFAULT_TIME_RANGE, listCountForRange, playWindowRequestLimit, type PlayWindow } from '@/lib/timeRanges';
 import type { ShareContent } from '@/components/ShareCardTemplate';
 import { AchievementBoard } from '@/components/features/AchievementBoard';
 import { TipNudge } from '@/components/TipJar';
@@ -78,11 +80,12 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [isLoadingTimeRange, setIsLoadingTimeRange] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastFetched, setLastFetched] = useState<Date | null>(null);
-  const [timeRange, setTimeRange] = useState<TimeRange>('medium_term');
-  const [listTimeRange, setListTimeRange] = useState<TimeRange>('medium_term');
+  const [timeRange, setTimeRange] = useState<TimeRange>(DEFAULT_TIME_RANGE);
+  const [listTimeRange, setListTimeRange] = useState<TimeRange>(DEFAULT_TIME_RANGE);
   const [rankedLists, setRankedLists] = useState<Pick<Stats, 'topArtists' | 'topTracks' | 'topGenres'> | null>(null);
+  const [listStatsCalculated, setListStatsCalculated] = useState(true);
   const [isLoadingLists, setIsLoadingLists] = useState(false);
-  const [playLimit, setPlayLimit] = useState<number>(50);
+  const [playLimit, setPlayLimit] = useState<PlayWindow>(DEFAULT_PLAY_LIMIT);
   const [dataMode, setDataMode] = useState<DataMode>('recent');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSelection>(
     demo ? { id: LIKED_SONGS_ID, name: 'Loved Tracks' } : PLAYLIST_PLACEHOLDER,
@@ -136,6 +139,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       setStats(next);
       setRankedLists(current => {
         if (options?.replaceLists || current == null || listTimeRange === next.timeRange) {
+          setListStatsCalculated(next.statsCalculated !== false);
           return {
             topArtists: next.topArtists,
             topTracks: next.topTracks,
@@ -167,6 +171,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       topTracks: painted.topTracks,
       topGenres: painted.topGenres,
     } : current);
+    if (options?.replaceLists || listTimeRange === painted.timeRange) {
+      setListStatsCalculated(painted.statsCalculated !== false);
+    }
     setLastFetched(new Date());
     if (demo || options?.record === false) return;
     void observeStatsResult(painted)
@@ -181,19 +188,36 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
 
   const buildStatsUrl = useCallback((
     range: TimeRange,
-    limit: number,
+    limit: PlayWindow,
     mode: DataMode,
-    playlistId: string = selectedPlaylist.id
+    playlistId: string = selectedPlaylist.id,
+    phase: 'first' | 'rest' = 'rest',
   ) => {
-    const params = new URLSearchParams({ timeRange: range, limit: String(limit), mode });
+    const params = new URLSearchParams({
+      timeRange: range,
+      limit: String(playWindowRequestLimit(limit, phase)),
+      count: String(listCountForRange(range, phase)),
+      mode,
+    });
     if (mode === 'playlist') params.set('playlist', playlistId);
     return `${apiBase}/stats?${params}`;
   }, [apiBase, selectedPlaylist.id]);
 
-  const fetchAll = useCallback(async (range: TimeRange, limit: number, mode: DataMode, replaceLists = false) => {
+  const fetchStatsPhase = useCallback(async (
+    range: TimeRange,
+    limit: PlayWindow,
+    mode: DataMode,
+    playlistId: string,
+    phase: 'first' | 'rest',
+  ) => {
+    const timeoutMs = phase === 'rest' || limit === 'all' || range === 'all_time' ? 120_000 : STATS_TIMEOUT_MS;
+    return fetchWithTimeout(buildStatsUrl(range, limit, mode, playlistId, phase), timeoutMs);
+  }, [buildStatsUrl]);
+
+  const fetchAll = useCallback(async (range: TimeRange, limit: PlayWindow, mode: DataMode, replaceLists = false) => {
     const [userResponse, statsResponse] = await Promise.all([
       fetchWithTimeout(`${apiBase}/user`),
-      fetchWithTimeout(buildStatsUrl(range, limit, mode))
+      fetchStatsPhase(range, limit, mode, selectedPlaylist.id, 'first'),
     ]);
 
     if (userResponse.status === 401 && !demo) {
@@ -214,12 +238,19 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     }
 
     if (statsResponse.ok) {
-      acceptStats(await statsResponse.json(), replaceLists ? { replaceLists: true } : undefined);
+      const first = await statsResponse.json() as Stats;
+      acceptStats(first, replaceLists ? { replaceLists: true } : undefined);
+      const needsRest = (limit === 'all' && first.hasOlderPlays) || range === 'all_time';
+      if (needsRest) {
+        const restResponse = await fetchStatsPhase(range, limit, mode, selectedPlaylist.id, 'rest');
+        if (restResponse.ok) acceptStats(await restResponse.json(), replaceLists ? { replaceLists: true } : undefined);
+        else if (!demo) noteApiCall('stats', false);
+      }
     } else if (!demo) {
       noteApiCall('stats', false);
       setLastFetched(new Date());
     }
-  }, [apiBase, acceptStats, buildStatsUrl, demo, router]);
+  }, [apiBase, acceptStats, demo, fetchStatsPhase, router, selectedPlaylist.id]);
 
   const clearSample = useCallback(() => {
     const wasActive = sampleIdRef.current !== null;
@@ -291,9 +322,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetchWithTimeout(buildStatsUrl(newTimeRange, playLimit, mode));
+      const response = await fetchStatsPhase(newTimeRange, playLimit, mode, selectedPlaylist.id, 'first');
       if (response.ok) {
-        acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
+        const first = await response.json() as Stats;
+        acceptStats(first, leavingSample ? { replaceLists: true } : undefined);
+        if ((playLimit === 'all' && first.hasOlderPlays) || newTimeRange === 'all_time') {
+          const rest = await fetchStatsPhase(newTimeRange, playLimit, mode, selectedPlaylist.id, 'rest');
+          if (rest.ok) acceptStats(await rest.json(), leavingSample ? { replaceLists: true } : undefined);
+          else if (!demo) noteApiCall('stats', false);
+        }
       } else if (!demo) {
         noteApiCall('stats', false);
       }
@@ -312,7 +349,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingLists(true);
 
     try {
-      const response = await fetchWithTimeout(buildStatsUrl(newTimeRange, playLimit, 'topArtists'));
+      const response = await fetchStatsPhase(newTimeRange, playLimit, 'topArtists', selectedPlaylist.id, 'first');
       if (response.ok) {
         const data: Stats = await response.json();
         const painted = applyCachedArtwork(data);
@@ -321,6 +358,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
           topTracks: painted.topTracks,
           topGenres: painted.topGenres,
         });
+        setListStatsCalculated(painted.statsCalculated !== false);
         const ticket = ++artworkFill.current;
         void fillStatsArtwork(painted, next => {
           if (ticket !== artworkFill.current) return;
@@ -330,6 +368,30 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
             topGenres: next.topGenres,
           });
         }).catch(error => console.error('Could not fill artwork', error));
+        if (newTimeRange === 'all_time') {
+          const rest = await fetchStatsPhase(newTimeRange, playLimit, 'topArtists', selectedPlaylist.id, 'rest');
+          if (rest.ok) {
+            const full: Stats = await rest.json();
+            const paintedFull = applyCachedArtwork(full);
+            setRankedLists({
+              topArtists: paintedFull.topArtists,
+              topTracks: paintedFull.topTracks,
+              topGenres: paintedFull.topGenres,
+            });
+            setListStatsCalculated(paintedFull.statsCalculated !== false);
+            const fullTicket = ++artworkFill.current;
+            void fillStatsArtwork(paintedFull, next => {
+              if (fullTicket !== artworkFill.current) return;
+              setRankedLists({
+                topArtists: next.topArtists,
+                topTracks: next.topTracks,
+                topGenres: next.topGenres,
+              });
+            }).catch(error => console.error('Could not fill artwork', error));
+          } else if (!demo) {
+            noteApiCall('stats', false);
+          }
+        }
       } else if (!demo) {
         noteApiCall('stats', false);
       }
@@ -359,7 +421,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetchWithTimeout(buildStatsUrl(timeRange, playLimit, 'playlist', playlist.id));
+      const response = await fetchStatsPhase(timeRange, playLimit, 'playlist', playlist.id, 'first');
       if (response.status === 403 && playlist.id === LIKED_SONGS_ID) {
         setLikedSongsNeedsReconnect(true);
         setSelectedPlaylist(previousPlaylist);
@@ -373,7 +435,13 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
         setDataMode(previousMode);
         return;
       }
-      acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
+      const first = await response.json() as Stats;
+      acceptStats(first, leavingSample ? { replaceLists: true } : undefined);
+      if ((playLimit === 'all' && first.hasOlderPlays) || timeRange === 'all_time') {
+        const rest = await fetchStatsPhase(timeRange, playLimit, 'playlist', playlist.id, 'rest');
+        if (rest.ok) acceptStats(await rest.json(), leavingSample ? { replaceLists: true } : undefined);
+        else if (!demo) noteApiCall('stats', false);
+      }
     } catch (error) {
       console.error('Error fetching playlist stats:', error);
       setSelectedPlaylist(previousPlaylist);
@@ -392,9 +460,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
     setIsLoadingTimeRange(true);
 
     try {
-      const response = await fetchWithTimeout(buildStatsUrl(timeRange, playLimit, newMode));
+      const response = await fetchStatsPhase(timeRange, playLimit, newMode, selectedPlaylist.id, 'first');
       if (response.ok) {
-        acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
+        const first = await response.json() as Stats;
+        acceptStats(first, leavingSample ? { replaceLists: true } : undefined);
+        if ((playLimit === 'all' && first.hasOlderPlays) || timeRange === 'all_time') {
+          const rest = await fetchStatsPhase(timeRange, playLimit, newMode, selectedPlaylist.id, 'rest');
+          if (rest.ok) acceptStats(await rest.json(), leavingSample ? { replaceLists: true } : undefined);
+          else if (!demo) noteApiCall('stats', false);
+        }
       } else if (!demo) {
         noteApiCall('stats', false);
       }
@@ -464,7 +538,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       }
       await fetchAll(timeRange, playLimit, dataMode, true);
       if (listTimeRange === timeRange) return;
-      const response = await fetchWithTimeout(buildStatsUrl(listTimeRange, playLimit, 'topArtists'));
+      const response = await fetchStatsPhase(listTimeRange, playLimit, 'topArtists', selectedPlaylist.id, listTimeRange === 'all_time' ? 'rest' : 'first');
       if (!response.ok) {
         if (!demo) noteApiCall('stats', false);
         return;
@@ -476,6 +550,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
         topTracks: painted.topTracks,
         topGenres: painted.topGenres,
       });
+      setListStatsCalculated(painted.statsCalculated !== false);
       const ticket = ++artworkFill.current;
       void fillStatsArtwork(painted, next => {
         if (ticket !== artworkFill.current) return;
@@ -721,9 +796,15 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               setPlayLimit(newLimit);
               setIsLoadingTimeRange(true);
               try {
-                const response = await fetchWithTimeout(buildStatsUrl(timeRange, newLimit, mode));
+                const response = await fetchStatsPhase(timeRange, newLimit, mode, selectedPlaylist.id, 'first');
                 if (response.ok) {
-                  acceptStats(await response.json(), leavingSample ? { replaceLists: true } : undefined);
+                  const first = await response.json() as Stats;
+                  acceptStats(first, leavingSample ? { replaceLists: true } : undefined);
+                  if ((newLimit === 'all' && first.hasOlderPlays) || timeRange === 'all_time') {
+                    const rest = await fetchStatsPhase(timeRange, newLimit, mode, selectedPlaylist.id, 'rest');
+                    if (rest.ok) acceptStats(await rest.json(), leavingSample ? { replaceLists: true } : undefined);
+                    else if (!demo) noteApiCall('stats', false);
+                  }
                 } else if (!demo) {
                   noteApiCall('stats', false);
                 }
@@ -796,7 +877,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               );
             })}
           </div>
-          {lists.topArtists.length === 0 && (
+          {listStatsCalculated === false ? (
+            <StatsNotReady timeRange={listTimeRange} onShowAllTime={() => handleListTimeRangeChange('all_time')} />
+          ) : lists.topArtists.length === 0 && (
             <p className="text-sm text-gray-400">No artists in this range. Try All time if the latest listens are older.</p>
           )}
           {lists.topArtists.length > ARTISTS_TO_SHOW && (
@@ -887,7 +970,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               );
             })}
           </div>
-          {lists.topTracks.length === 0 && (
+          {listStatsCalculated === false ? (
+            <StatsNotReady timeRange={listTimeRange} onShowAllTime={() => handleListTimeRangeChange('all_time')} />
+          ) : lists.topTracks.length === 0 && (
             <p className="text-sm text-gray-400">No tracks in this range. Try All time if the latest listens are older.</p>
           )}
           {lists.topTracks.length > TRACKS_TO_SHOW && (
@@ -976,7 +1061,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
             })}
           </div>
 
-          {lists.topGenres.length === 0 && (
+          {listStatsCalculated === false ? (
+            <StatsNotReady timeRange={listTimeRange} onShowAllTime={() => handleListTimeRangeChange('all_time')} />
+          ) : lists.topGenres.length === 0 && (
             <p className="text-sm text-gray-400">No genres in this range. Try All time if the latest listens are older.</p>
           )}
 

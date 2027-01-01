@@ -7,8 +7,9 @@
  * Generation is seeded, so the dataset is the same on every request apart from play
  * timestamps, which are anchored to "now".
  */
-import type { ListeningDataSource } from '@/lib/statsPipeline';
-import type { NowPlaying, TimeRange, UserProfile } from '@/types';
+import type { PlaylistCollection } from '@/lib/listeningStats';
+import type { ListenCursor, ListeningActivityResult, ListeningDataSource } from '@/lib/statsPipeline';
+import { LIKED_SONGS_ID, type NowPlaying, type TimeRange, type UserProfile } from '@/types';
 import { fallbackImage, isPlaceholderImage } from '@/lib/artwork';
 import { artistOutboundUrl, recordingOutboundUrl, trackOutboundUrl } from '@/lib/outboundLinks';
 
@@ -89,7 +90,7 @@ interface ArtistSeed {
   genres: string[];
   /** Rough popularity (0-100). An estimate, not live data. */
   popularity: number;
-  /** How much the example listener likes them: [short_term, medium_term, long_term] */
+  /** How much the example listener likes them: [week-scale, month-scale, year-scale] */
   affinity: [number, number, number];
   /** Hue for the generated cover art */
   hue: number;
@@ -162,7 +163,15 @@ const ARTIST_SEEDS: ArtistSeed[] = [
 
 const slug = (value: string) => value.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '');
 
-const RANGE_INDEX: Record<TimeRange, number> = { short_term: 0, medium_term: 1, long_term: 2 };
+const RANGE_INDEX: Record<TimeRange, number> = {
+  this_week: 0,
+  week: 0,
+  this_month: 1,
+  month: 1,
+  this_year: 2,
+  year: 2,
+  all_time: 2,
+};
 
 interface DemoTrack {
   track: ListeningApi.TrackObjectFull;
@@ -289,10 +298,10 @@ function rankedTopTracks(range: TimeRange): ListeningApi.TrackObjectFull[] {
  * A believable recently-played history: a few listening sessions over the last couple of days,
  * newest first, with favorite tracks on repeat.
  */
-function recentlyPlayed(limit: number, now: number): ListeningApi.PlayHistoryObject[] {
+function recentlyPlayed(limit: number, now: number, cursor?: ListenCursor): ListeningApi.PlayHistoryObject[] {
   const { tracks } = getCatalog();
   const rng = createRng(hashString('recently-played'));
-  const scores = artistScores('short_term');
+  const scores = artistScores('this_week');
   const weights = tracks.map(item => (scores[item.artistIndex] * item.appeal) ** 2.2);
   const totalWeight = weights.reduce((sum, w) => sum + w, 0);
   const pickTrack = () => {
@@ -305,15 +314,15 @@ function recentlyPlayed(limit: number, now: number): ListeningApi.PlayHistoryObj
   };
 
   // Anchor to the current minute so repeated requests within a minute match exactly
-  let cursor = Math.floor(now / 60000) * 60000 - 4 * 60000;
+  let playedAt = Math.floor(now / 60000) * 60000 - 4 * 60000;
   const plays: ListeningApi.PlayHistoryObject[] = [];
   let previous: ListeningApi.TrackObjectFull | null = null;
-  while (plays.length < 50) {
+  while (plays.length < 120) {
     let track = pickTrack();
     if (track.id === previous?.id && rng() < 0.7) track = pickTrack();
     plays.push({
       track,
-      played_at: new Date(cursor).toISOString(),
+      played_at: new Date(playedAt).toISOString(),
       context: {
         type: 'album',
         href: track.album.href,
@@ -322,11 +331,84 @@ function recentlyPlayed(limit: number, now: number): ListeningApi.PlayHistoryObj
       },
     });
     previous = track;
-    cursor -= track.duration_ms + Math.round(rng() * 20000);
+    playedAt -= track.duration_ms + Math.round(rng() * 20000);
     // Occasional break between sessions (a commute, a nap, a whole night)
-    if (rng() < 0.08) cursor -= Math.round(between(rng, 1, 9) * 3600000);
+    if (rng() < 0.08) playedAt -= Math.round(between(rng, 1, 9) * 3600000);
   }
-  return plays.slice(0, limit);
+  const filtered = plays.filter(play => {
+    const ts = Math.floor(Date.parse(play.played_at) / 1000);
+    if (cursor?.maxTs && ts >= cursor.maxTs) return false;
+    if (cursor?.minTs && ts <= cursor.minTs) return false;
+    return true;
+  });
+  return filtered.slice(0, limit);
+}
+
+const DAY_MS = 86_400_000;
+
+function utcDayStart(ms: number): number {
+  const date = new Date(ms);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+/** Daily listen counts for the example listener, with the recent-play burst folded into the latest days. */
+function demoDailyListens(now: number): Map<number, number> {
+  const days = new Map<number, number>();
+  const start = Date.UTC(2023, 0, 1);
+  const today = utcDayStart(now);
+  const rng = createRng(hashString('listening-activity'));
+  for (let day = start; day <= today; day += DAY_MS) {
+    const weekend = new Date(day).getUTCDay() % 6 === 0;
+    days.set(day, Math.round(between(rng, weekend ? 8 : 4, weekend ? 18 : 12)));
+  }
+  for (const play of recentlyPlayed(120, now)) {
+    const day = utcDayStart(Date.parse(play.played_at));
+    days.set(day, (days.get(day) ?? 0) + 1);
+  }
+  return days;
+}
+
+function demoListeningActivity(range: TimeRange, now: number): ListeningActivityResult {
+  const daily = demoDailyListens(now);
+  const today = utcDayStart(now);
+  const buckets: ListeningActivityResult['buckets'] = [];
+
+  const pushBucket = (fromMs: number, toMs: number, listenCount: number) => {
+    buckets.push({
+      fromTs: Math.floor(fromMs / 1000),
+      toTs: Math.floor(toMs / 1000),
+      listenCount,
+    });
+  };
+
+  if (range === 'all_time') {
+    const years = new Map<number, number>();
+    for (const [day, count] of daily) {
+      const year = new Date(day).getUTCFullYear();
+      years.set(year, (years.get(year) ?? 0) + count);
+    }
+    for (const [year, count] of [...years.entries()].sort((a, b) => a[0] - b[0])) {
+      pushBucket(Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1) - 1000, count);
+    }
+  } else if (range === 'this_year' || range === 'year') {
+    const year = range === 'year' ? new Date(now).getUTCFullYear() - 1 : new Date(now).getUTCFullYear();
+    const months = new Map<number, number>();
+    for (const [day, count] of daily) {
+      const date = new Date(day);
+      if (date.getUTCFullYear() !== year) continue;
+      months.set(date.getUTCMonth(), (months.get(date.getUTCMonth()) ?? 0) + count);
+    }
+    for (const [month, count] of [...months.entries()].sort((a, b) => a[0] - b[0])) {
+      pushBucket(Date.UTC(year, month, 1), Date.UTC(year, month + 1, 1) - 1000, count);
+    }
+  } else {
+    for (const [day, count] of [...daily.entries()].sort((a, b) => a[0] - b[0])) {
+      if (day > today) continue;
+      pushBucket(day, day + DAY_MS - 1000, count);
+    }
+  }
+
+  return { buckets, calculated: true, toTs: Math.floor(now / 1000) };
 }
 
 /**
@@ -334,15 +416,30 @@ function recentlyPlayed(limit: number, now: number): ListeningApi.PlayHistoryObj
  */
 export function createDemoDataSource(now: number = Date.now()): ListeningDataSource {
   return {
-    getRecentlyPlayed: async limit => recentlyPlayed(limit, now),
-    getTopTracks: async (range, limit) => rankedTopTracks(range).slice(0, limit),
-    getTopArtists: async (range, limit) => rankedTopArtists(range).slice(0, limit),
+    getRecentlyPlayed: async (limit, cursor) => recentlyPlayed(limit, now, cursor),
+    getTopTracks: async (range, limit, offset = 0) => ({ items: rankedTopTracks(range).slice(offset, offset + limit), calculated: true }),
+    getTopArtists: async (range, limit, offset = 0) => ({ items: rankedTopArtists(range).slice(offset, offset + limit), calculated: true }),
+    getListeningActivity: async range => demoListeningActivity(range, now),
     fetchArtistsByIds: async ids => {
       const wanted = new Set(ids);
       return Object.fromEntries(getCatalog().artists.filter(a => wanted.has(a.id)).map(a => [a.id, a]));
     },
     // Example artists already have rich genres, so there is nothing to enrich
     enhanceArtists: async artists => artists,
+  };
+}
+
+/** Loved Tracks for the example profile: a stable slice of the catalog, newest additions first. */
+export function getDemoLovedCollection(now: number = Date.now()): PlaylistCollection {
+  const loved = getCatalog().tracks.filter((_, index) => index % 2 === 0).slice(0, 36);
+  return {
+    id: LIKED_SONGS_ID,
+    name: 'Loved Tracks',
+    total: loved.length,
+    tracks: loved.map((item, index) => ({
+      track: item.track,
+      addedAt: new Date(now - (index + 1) * 36 * 3_600_000).toISOString(),
+    })),
   };
 }
 
@@ -355,7 +452,7 @@ export const DEMO_USER: UserProfile = {
 };
 
 export function getDemoNowPlaying(): NowPlaying {
-  const track = rankedTopTracks('short_term')[0];
+  const track = rankedTopTracks('this_week')[0];
   const image = track.album.images[0];
   return {
     isPlaying: true,

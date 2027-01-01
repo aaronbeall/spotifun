@@ -24,8 +24,8 @@ import { trackCardView } from "@/lib/analytics";
 interface WrappedMusicProfileProps {
   stats: Stats;
   isLoadingTimeRange: boolean;
-  playLimit: number;
-  onPlayLimitChange: (limit: number) => void;
+  playLimit: import('@/lib/timeRanges').PlayWindow;
+  onPlayLimitChange: (limit: import('@/lib/timeRanges').PlayWindow) => void;
 }
 
 const CARD_ITEMS = [

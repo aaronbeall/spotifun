@@ -97,8 +97,11 @@ function relatedStats(): Stats {
       images: [fallbackImage('artist:artist-1:Beach House')],
     } as Stats['topArtists'][number]],
     topGenres: [{ genre: 'dream pop', count: 1 }],
-    timeRange: 'medium_term',
+    timeRange: 'this_month',
     mode: 'recent',
+    statsCalculated: true,
+    hasOlderPlays: false,
+    hasNewerPlays: false,
   };
 }
 

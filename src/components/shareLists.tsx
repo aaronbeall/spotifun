@@ -9,12 +9,7 @@ import { RankMark } from './RankMark';
 import { ArtworkImg } from './ArtworkImg';
 import { UnlockBadge } from './features/PersonaCard';
 import type { ShareContent } from './ShareCardTemplate';
-
-const RANGE_LABEL: Record<Stats['timeRange'], string> = {
-  short_term: 'the last 4 weeks',
-  medium_term: 'the last 6 months',
-  long_term: 'all time',
-};
+import { timeRangePhrase } from '@/lib/timeRanges';
 
 function unlockLabel(iso: string): string {
   return `Unlocked ${new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
@@ -23,7 +18,7 @@ function unlockLabel(iso: string): string {
 function viewPhrase(stats: Stats): string {
   if (stats.mode === 'playlist') return stats.playlist?.name ?? 'this playlist';
   if (stats.mode === 'recent') return 'recent plays';
-  return RANGE_LABEL[stats.timeRange];
+  return timeRangePhrase(stats.timeRange);
 }
 
 type RankedShareItem = { name: string; image?: string; detail?: string };

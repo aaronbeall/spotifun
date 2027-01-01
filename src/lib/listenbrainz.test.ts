@@ -7,7 +7,6 @@ import {
   parseListenBrainzBody,
   playFromListen,
   popularityFromCount,
-  statsRangeFor,
   trackFromListen,
   trackFromStat,
   type LbListen,
@@ -33,12 +32,6 @@ const listen: LbListen = {
 };
 
 describe('ListenBrainz mapping', () => {
-  it('maps dashboard time ranges onto ListenBrainz stats ranges', () => {
-    expect(statsRangeFor('short_term')).toBe('month');
-    expect(statsRangeFor('medium_term')).toBe('half_yearly');
-    expect(statsRangeFor('long_term')).toBe('all_time');
-  });
-
   it('builds a cover art URL from a release id, and a sized image when the archive id is present', () => {
     expect(coverArtUrl('release', 12)).toBe('https://coverartarchive.org/release/release/12-250.jpg');
     expect(coverArtUrl('release', null)).toBe('https://coverartarchive.org/release/release/front-250');

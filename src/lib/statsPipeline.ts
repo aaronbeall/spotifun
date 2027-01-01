@@ -5,15 +5,40 @@ import {
 import type { PipelineArtist, PlaylistCollection } from '@/lib/listeningStats';
 import { Stats, TimeRange, DataMode, ArtistGenreDebugInfo, GenreTagDebugInfo, TopArtistItem, TopTrackItem, PlaylistAnalysis } from '@/types';
 import { genreFamilySpread } from '@/utils/improvedClassification';
+import {
+  clampListenBrainzCount,
+  DEFAULT_LIST_COUNT,
+  DEFAULT_PLAY_LIMIT,
+  DEFAULT_TIME_RANGE,
+  isTimeRange,
+} from '@/lib/timeRanges';
+
+export interface ListenCursor {
+  maxTs?: number;
+  minTs?: number;
+}
+
+export interface RankedList<T> {
+  items: T[];
+  calculated: boolean;
+}
 
 /**
  * Where the stats pipeline gets its raw listening data. The live implementation
  * reads ListenBrainz; demo mode serves a made-up dataset with the same shapes.
  */
+export interface ListeningActivityResult {
+  buckets: { fromTs: number; toTs: number; listenCount: number }[];
+  calculated: boolean;
+  /** End of the calculated window, Unix seconds, when ListenBrainz reports one. */
+  toTs?: number;
+}
+
 export interface ListeningDataSource {
-  getRecentlyPlayed(limit: number): Promise<ListeningApi.PlayHistoryObject[]>;
-  getTopTracks(timeRange: TimeRange, limit: number): Promise<ListeningApi.TrackObjectFull[]>;
-  getTopArtists(timeRange: TimeRange, limit: number): Promise<ListeningApi.ArtistObjectFull[]>;
+  getRecentlyPlayed(limit: number, cursor?: ListenCursor): Promise<ListeningApi.PlayHistoryObject[]>;
+  getTopTracks(timeRange: TimeRange, limit: number, offset?: number): Promise<RankedList<ListeningApi.TrackObjectFull>>;
+  getTopArtists(timeRange: TimeRange, limit: number, offset?: number): Promise<RankedList<ListeningApi.ArtistObjectFull>>;
+  getListeningActivity(timeRange: TimeRange): Promise<ListeningActivityResult>;
   fetchArtistsByIds(artistIds: string[]): Promise<Record<string, ListeningApi.ArtistObjectFull>>;
   /** Fills in artist details such as genre tags. */
   enhanceArtists(artists: PipelineArtist[]): Promise<PipelineArtist[]>;
@@ -21,7 +46,10 @@ export interface ListeningDataSource {
 
 export interface ComputeStatsOptions {
   timeRange: TimeRange;
-  limit: number;
+  limit: number | 'all';
+  count?: number | 'all';
+  maxTs?: number;
+  minTs?: number;
   mode: DataMode;
   /** Attach the genre debug data used by the dev-only debug panel */
   includeDebug?: boolean;
@@ -32,12 +60,18 @@ export interface ComputeStatsOptions {
 /** Turns raw listening data into the `Stats` object the dashboard renders. */
 export async function computeStats(source: ListeningDataSource, options: ComputeStatsOptions): Promise<Stats> {
   const { timeRange, limit, mode } = options;
+  const count = options.count ?? DEFAULT_LIST_COUNT;
+  const cursor = limit === 'all' ? undefined : listenCursor(options.maxTs, options.minTs);
+  const { loadRankedArtists, loadRankedTracks, loadRecentListens } = await import('@/lib/listenPaging');
 
-  const [recentlyPlayed, topTracksRaw, topArtistsRaw] = await Promise.all([
-    source.getRecentlyPlayed(limit),
-    source.getTopTracks(timeRange, 50),
-    source.getTopArtists(timeRange, 50)
+  const [recentlyPlayed, topTracksResult, topArtistsResult] = await Promise.all([
+    loadRecentListens(source, limit, cursor),
+    loadRankedTracks(source, timeRange, count),
+    loadRankedArtists(source, timeRange, count),
   ]);
+  const topTracksRaw = topTracksResult.items;
+  const topArtistsRaw = topArtistsResult.items;
+  const statsCalculated = topTracksResult.calculated && topArtistsResult.calculated;
 
   const enhance = async (artists: ListeningApi.ArtistObjectFull[]) => source.enhanceArtists(artists);
   const fetchEnhancedArtistsById = async (artistIds: string[]) => {
@@ -168,6 +202,9 @@ export async function computeStats(source: ListeningDataSource, options: Compute
     topGenres,
     timeRange,
     mode,
+    statsCalculated,
+    hasOlderPlays: limit !== 'all' && recentlyPlayed.length >= limit,
+    hasNewerPlays: Boolean(cursor?.maxTs || cursor?.minTs),
     ...(playlistAnalysis ? { playlist: playlistAnalysis } : {}),
   };
 
@@ -215,10 +252,39 @@ export async function computeStats(source: ListeningDataSource, options: Compute
 /** Drops server-only fields (e.g. `_sourceGenres`) from the response */
 export const stripInternalFields = (key: string, value: unknown) => key.startsWith('_') ? undefined : value;
 
+function parseUnixTs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function listenCursor(maxTs?: number, minTs?: number): ListenCursor | undefined {
+  if (maxTs) return { maxTs };
+  if (minTs) return { minTs };
+  return undefined;
+}
+
 /** Reads and clamps the stats query params shared by the live and demo endpoints. */
-export function parseStatsParams(searchParams: URLSearchParams) {
-  const timeRange = (searchParams.get('timeRange') as TimeRange) || 'medium_term';
-  const limit = Math.min(50, Math.max(5, parseInt(searchParams.get('limit') || '50', 10)));
+export function parseStatsParams(searchParams: URLSearchParams): {
+  timeRange: TimeRange;
+  limit: number | 'all';
+  count: number | 'all';
+  mode: DataMode;
+  maxTs?: number;
+  minTs?: number;
+} {
+  const requestedRange = searchParams.get('timeRange');
+  const timeRange = isTimeRange(requestedRange) ? requestedRange : DEFAULT_TIME_RANGE;
+  const rawLimit = searchParams.get('limit');
+  const rawCount = searchParams.get('count');
+  const limit = rawLimit === 'all'
+    ? 'all'
+    : clampListenBrainzCount(parseInt(rawLimit || String(DEFAULT_PLAY_LIMIT), 10), DEFAULT_PLAY_LIMIT);
+  const count = rawCount === 'all'
+    ? 'all'
+    : clampListenBrainzCount(parseInt(rawCount || String(DEFAULT_LIST_COUNT), 10), DEFAULT_LIST_COUNT);
   const mode = (searchParams.get('mode') as DataMode) || 'recent';
-  return { timeRange, limit, mode };
+  const maxTs = parseUnixTs(searchParams.get('maxTs'));
+  const minTs = maxTs ? undefined : parseUnixTs(searchParams.get('minTs'));
+  return { timeRange, limit, count, mode, maxTs, minTs };
 }

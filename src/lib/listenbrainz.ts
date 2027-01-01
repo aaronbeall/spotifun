@@ -17,7 +17,8 @@ import type { TimeRange } from '@/types';
 import { LIKED_SONGS_ID, PLAYLIST_ANALYSIS_CAP } from '@/types';
 import type { PlaylistCollection } from '@/lib/listeningStats';
 import type { PipelineArtist } from '@/lib/listeningStats';
-import type { ListeningDataSource } from '@/lib/statsPipeline';
+import type { ListenCursor, ListeningActivityResult, ListeningDataSource, RankedList } from '@/lib/statsPipeline';
+import { clampListenBrainzCount } from '@/lib/timeRanges';
 
 const API_ROOT = 'https://api.listenbrainz.org';
 const USER_AGENT = 'MuseVibe/0.1 (https://github.com/aaronbeall/spotifun)';
@@ -45,12 +46,6 @@ export class InvalidPlaylistError extends Error {
 }
 
 const PLAYLIST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function statsRangeFor(timeRange: TimeRange): string {
-  if (timeRange === 'short_term') return 'month';
-  if (timeRange === 'long_term') return 'all_time';
-  return 'half_yearly';
-}
 
 export function popularityFromCount(count: number | null | undefined): number {
   if (!count || count <= 0) return 0;
@@ -338,13 +333,6 @@ export function genresFromTags(tags: TagRow[] | undefined): string[] {
   return genres;
 }
 
-function windowStart(timeRange: TimeRange): number | null {
-  const now = Math.floor(Date.now() / 1000);
-  if (timeRange === 'short_term') return now - 31 * 24 * 60 * 60;
-  if (timeRange === 'medium_term') return now - 183 * 24 * 60 * 60;
-  return null;
-}
-
 async function getJson<T>(path: string): Promise<T | null> {
   const { status, body } = await lbFetch<T>(path);
   if (status === 204 || status === 404) return null;
@@ -363,65 +351,62 @@ export async function userExists(username: string): Promise<boolean> {
   return status === 200;
 }
 
-async function fetchListens(username: string, count: number, maxTs?: number): Promise<LbListen[]> {
-  const params = new URLSearchParams({ count: String(Math.min(1000, Math.max(1, count))) });
-  if (maxTs) params.set('max_ts', String(maxTs));
+async function fetchListens(username: string, count: number, cursor?: ListenCursor): Promise<LbListen[]> {
+  const params = new URLSearchParams({ count: String(clampListenBrainzCount(count, 25)) });
+  if (cursor?.maxTs) params.set('max_ts', String(cursor.maxTs));
+  else if (cursor?.minTs) params.set('min_ts', String(cursor.minTs));
   const body = await getJson<{ payload?: { listens?: LbListen[] } }>(
     `/1/user/${encodeURIComponent(username)}/listens?${params}`,
   );
   return body?.payload?.listens ?? [];
 }
 
-async function fetchListensSince(username: string, since: number | null, cap: number): Promise<LbListen[]> {
-  const listens: LbListen[] = [];
-  let maxTs: number | undefined;
-  while (listens.length < cap) {
-    const page = await fetchListens(username, Math.min(1000, cap - listens.length), maxTs);
-    if (page.length === 0) break;
-    for (const listen of page) {
-      if (since && (listen.listened_at ?? 0) < since) return listens;
-      listens.push(listen);
-      if (listens.length >= cap) break;
-    }
-    const oldest = page[page.length - 1]?.listened_at;
-    if (!oldest || page.length < 25) break;
-    maxTs = oldest;
-  }
-  return listens;
-}
-
-async function fetchStatArtists(username: string, timeRange: TimeRange, limit: number): Promise<LbStatArtist[] | null> {
-  const body = await getJson<{ payload?: { artists?: LbStatArtist[] } }>(
-    `/1/stats/user/${encodeURIComponent(username)}/artists?range=${statsRangeFor(timeRange)}&count=${limit}`,
+async function fetchStatArtists(username: string, timeRange: TimeRange, limit: number, offset = 0): Promise<RankedList<LbStatArtist>> {
+  const count = clampListenBrainzCount(limit, 50);
+  const skip = Math.max(0, Math.trunc(offset));
+  const { status, body } = await lbFetch<{ payload?: { artists?: LbStatArtist[] } }>(
+    `/1/stats/user/${encodeURIComponent(username)}/artists?range=${timeRange}&count=${count}&offset=${skip}`,
   );
-  return body?.payload?.artists ?? null;
+  if (status === 204) return { items: [], calculated: false };
+  if (status === 404) return { items: [], calculated: true };
+  if (status < 200 || status >= 300) throw new ListenBrainzError(`ListenBrainz request failed (${status})`, status);
+  return { items: body?.payload?.artists ?? [], calculated: true };
 }
 
-async function fetchStatRecordings(username: string, timeRange: TimeRange, limit: number): Promise<LbStatRecording[] | null> {
-  const body = await getJson<{ payload?: { recordings?: LbStatRecording[] } }>(
-    `/1/stats/user/${encodeURIComponent(username)}/recordings?range=${statsRangeFor(timeRange)}&count=${limit}`,
-  );
-  return body?.payload?.recordings ?? null;
-}
-
-function rankFromListens(listens: LbListen[], limit: number): { tracks: ListeningApi.TrackObjectFull[]; artists: ListeningApi.ArtistObjectFull[] } {
-  const trackCounts = new Map<string, { track: ListeningApi.TrackObjectFull; count: number }>();
-  const artistCounts = new Map<string, { artist: ListeningApi.ArtistObjectFull; count: number }>();
-  for (const listen of listens) {
-    const track = trackFromListen(listen);
-    const existing = trackCounts.get(track.id);
-    if (existing) existing.count += 1;
-    else trackCounts.set(track.id, { track, count: 1 });
-    for (const artist of track.artists) {
-      const current = artistCounts.get(artist.id);
-      if (current) current.count += 1;
-      else artistCounts.set(artist.id, { artist: artistFromStat({ artist_name: artist.name, artist_mbid: artist.id.startsWith('artist:') ? undefined : artist.id }), count: 1 });
-    }
-  }
+async function fetchListeningActivity(username: string, timeRange: TimeRange): Promise<ListeningActivityResult> {
+  const { status, body } = await lbFetch<{
+    payload?: {
+      to_ts?: number;
+      listening_activity?: Array<{ from_ts?: number; to_ts?: number; listen_count?: number }>;
+    };
+  }>(`/1/stats/user/${encodeURIComponent(username)}/listening-activity?range=${timeRange}`);
+  if (status === 204) return { buckets: [], calculated: false };
+  if (status === 404) return { buckets: [], calculated: true };
+  if (status < 200 || status >= 300) throw new ListenBrainzError(`ListenBrainz request failed (${status})`, status);
+  const buckets = (body?.payload?.listening_activity ?? [])
+    .filter(bucket => Number.isFinite(bucket.from_ts) && Number.isFinite(bucket.to_ts))
+    .map(bucket => ({
+      fromTs: bucket.from_ts as number,
+      toTs: bucket.to_ts as number,
+      listenCount: bucket.listen_count ?? 0,
+    }));
   return {
-    tracks: [...trackCounts.values()].sort((a, b) => b.count - a.count).slice(0, limit).map(item => item.track),
-    artists: [...artistCounts.values()].sort((a, b) => b.count - a.count).slice(0, limit).map(item => item.artist),
+    buckets,
+    calculated: true,
+    ...(body?.payload?.to_ts ? { toTs: body.payload.to_ts } : {}),
   };
+}
+
+async function fetchStatRecordings(username: string, timeRange: TimeRange, limit: number, offset = 0): Promise<RankedList<LbStatRecording>> {
+  const count = clampListenBrainzCount(limit, 50);
+  const skip = Math.max(0, Math.trunc(offset));
+  const { status, body } = await lbFetch<{ payload?: { recordings?: LbStatRecording[] } }>(
+    `/1/stats/user/${encodeURIComponent(username)}/recordings?range=${timeRange}&count=${count}&offset=${skip}`,
+  );
+  if (status === 204) return { items: [], calculated: false };
+  if (status === 404) return { items: [], calculated: true };
+  if (status < 200 || status >= 300) throw new ListenBrainzError(`ListenBrainz request failed (${status})`, status);
+  return { items: body?.payload?.recordings ?? [], calculated: true };
 }
 
 async function fetchArtistMetadata(ids: string[]): Promise<Map<string, { name?: string; tags: TagRow[] }>> {
@@ -717,8 +702,8 @@ async function getLovedCollection(username: string): Promise<PlaylistCollection>
 
 export function createListenBrainzSource(username: string): ListeningDataSource {
   const source: ListeningDataSource = {
-    async getRecentlyPlayed(limit: number) {
-      const listens = await fetchListens(username, limit);
+    async getRecentlyPlayed(limit: number, cursor?: ListenCursor) {
+      const listens = await fetchListens(username, limit, cursor);
       const plays = listens.map(playFromListen);
       const meta = await fetchRecordingMetadata(plays.map(play => play.track.id));
       const popularity = await fetchRecordingPopularity(plays.map(play => play.track.id));
@@ -727,22 +712,23 @@ export function createListenBrainzSource(username: string): ListeningDataSource 
       return plays;
     },
 
-    async getTopTracks(timeRange: TimeRange, limit: number) {
-      const stats = await fetchStatRecordings(username, timeRange, limit);
-      const tracks = stats?.length
-        ? stats.map(trackFromStat)
-        : rankFromListens(await fetchListensSince(username, windowStart(timeRange), 1000), limit).tracks;
+    async getTopTracks(timeRange: TimeRange, limit: number, offset = 0) {
+      const stats = await fetchStatRecordings(username, timeRange, limit, offset);
+      const tracks = stats.items.map(trackFromStat);
       const meta = await fetchRecordingMetadata(tracks.map(track => track.id));
       const popularity = await fetchRecordingPopularity(tracks.map(track => track.id));
       for (const track of tracks) applyTrackMeta(track, meta.get(track.id), popularity.get(track.id));
       for (const track of tracks) fillTrackFallback(track);
-      return tracks;
+      return { items: tracks, calculated: stats.calculated };
     },
 
-    async getTopArtists(timeRange: TimeRange, limit: number) {
-      const stats = await fetchStatArtists(username, timeRange, limit);
-      if (stats?.length) return stats.map(artistFromStat);
-      return rankFromListens(await fetchListensSince(username, windowStart(timeRange), 1000), limit).artists;
+    async getTopArtists(timeRange: TimeRange, limit: number, offset = 0) {
+      const stats = await fetchStatArtists(username, timeRange, limit, offset);
+      return { items: stats.items.map(artistFromStat), calculated: stats.calculated };
+    },
+
+    async getListeningActivity(timeRange: TimeRange) {
+      return fetchListeningActivity(username, timeRange);
     },
 
     async fetchArtistsByIds(artistIds: string[]) {

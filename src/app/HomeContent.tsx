@@ -21,7 +21,7 @@ const FunStats = dynamic(() => import('@/components/features/FunStats'), { ssr: 
 const OnRepeat = dynamic(() => import('@/components/home/OnRepeat').then(m => m.OnRepeat), { ssr: false });
 const GroupChat = dynamic(() => import('@/components/home/GroupChat').then(m => m.GroupChat), { ssr: false });
 
-const EXAMPLE_STATS_URL = '/api/demo/stats?timeRange=medium_term&limit=50&mode=recent';
+const EXAMPLE_STATS_URL = '/api/demo/stats?timeRange=this_month&limit=25&count=50&mode=recent';
 
 /** Sam's listening, from the same pipeline as the real dashboard */
 function useExampleStats() {
@@ -216,7 +216,7 @@ export default function HomeContent() {
             </SectionTitle>
             <motion.div {...reveal}>
               {stats ? (
-                <WrappedMusicProfile stats={stats} isLoadingTimeRange={false} playLimit={50} onPlayLimitChange={() => {}} />
+                <WrappedMusicProfile stats={stats} isLoadingTimeRange={false} playLimit={25} onPlayLimitChange={() => {}} />
               ) : (
                 <Placeholder className="h-[560px]" />
               )}
@@ -227,7 +227,7 @@ export default function HomeContent() {
           <section id="repeat" className="scroll-mt-8 py-14 sm:py-20">
             <div className="px-4 sm:px-6">
               <SectionTitle icon={Repeat} iconClass="text-green-400" title="Who's on repeat">
-                Top artists, tracks and genres, for the last four weeks, six months or all time.
+                Top artists, tracks and genres, for this week, last week, this month, last month, this year, last year, or all time.
               </SectionTitle>
             </div>
             {stats ? <OnRepeat stats={stats} /> : <Placeholder className="mx-auto h-72 max-w-6xl" />}

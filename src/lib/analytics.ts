@@ -42,7 +42,7 @@ export interface ProfileContext {
   source: string;
   time_range: string;
   /** How many recent plays were asked for; left out when it doesn't apply. */
-  play_limit?: number;
+  play_limit?: number | 'all';
   is_example: boolean;
 }
 
