@@ -229,156 +229,189 @@ export default function MusicProfile({
           <div className="absolute -bottom-8 -left-8 w-40 h-40 bg-blue-500/10 rounded-full filter blur-3xl"></div>
 
           {/* Data nav */}
-          <div className="relative z-10 -mx-4 -mt-4 mb-4 sm:-mx-6 sm:-mt-6 sm:mb-6 bg-black/20 rounded-t-2xl border-b border-white/5 p-3 sm:p-4 flex flex-wrap items-center gap-3">
-            <div className="relative inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar bg-white/5 border border-white/10 rounded-full p-1">
-              {DATA_MODES.map(({ id, label, icon: Icon }) => {
-                const isActive = dataMode === id;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => onDataModeChange(id)}
-                    disabled={isLoadingTimeRange}
-                    className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition-colors focus:outline-none disabled:opacity-50 ${
-                      isActive ? 'text-white' : 'text-white/50 hover:text-white/80'
-                    }`}
-                  >
-                    {isActive && (
-                      <span className="absolute inset-0 -z-10 rounded-full bg-pink-500 shadow-md" />
-                    )}
-                    <Icon className="w-3.5 h-3.5" />
-                    {label}
-                  </button>
-                );
-              })}
-              <div className={`relative flex shrink-0 items-center rounded-full ${playlistSelected ? 'text-white' : 'text-white/50'}`}>
-                {playlistSelected && (
-                  <span className="absolute inset-0 -z-10 rounded-full bg-pink-500 shadow-md" />
-                )}
-                <button
-                  onClick={() => {
-                    if (!selectedPlaylist.id) {
-                      setPlaylistMenuOpen(true);
-                      void loadPlaylists();
-                      return;
-                    }
-                    onPlaylistSelect(selectedPlaylist);
-                  }}
-                  disabled={isLoadingTimeRange}
-                  data-analytics-label="Selected playlist"
-                  className="flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-l-full text-xs font-medium transition-colors focus:outline-none disabled:opacity-50 hover:text-white"
-                >
-                  <PlaylistMark playlist={selectedPlaylist} className="w-3.5 h-3.5 shrink-0" />
-                  <span className="max-w-[9rem] truncate">{selectedPlaylist.name}</span>
-                </button>
-                <span className={`w-px h-3 ${playlistSelected ? 'bg-white/30' : 'bg-white/15'}`} />
-                <DropdownMenu.Root
-                  open={playlistMenuOpen}
-                  onOpenChange={(open) => {
-                    setPlaylistMenuOpen(open);
-                    if (open) loadPlaylists();
-                  }}
-                >
-                  <DropdownMenu.Trigger
-                    disabled={isLoadingTimeRange}
-                    aria-label="Choose a playlist"
-                    className="flex items-center justify-center w-7 h-7 rounded-r-full focus:outline-none disabled:opacity-50 hover:text-white"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content
-                      align="start"
-                      sideOffset={8}
-                      data-analytics-redact="Playlist menu item"
-                      className="z-50 w-72 max-h-80 overflow-y-auto bg-gray-800 border border-gray-700 rounded-lg shadow-xl py-1"
+          <div className="relative z-10 -mx-4 -mt-4 mb-4 sm:-mx-6 sm:-mt-6 sm:mb-6 bg-black/20 rounded-t-2xl border-b border-white/5 p-3 sm:p-4">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <div
+                role="tablist"
+                aria-label="Profile source"
+                className="relative flex w-full min-w-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/5 p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:gap-1"
+              >
+                {DATA_MODES.map(({ id, label, icon: Icon }) => {
+                  const isActive = dataMode === id;
+                  const showRange = isActive && (id === 'recent' || id === 'topArtists' || id === 'topTracks');
+                  return (
+                    <div
+                      key={id}
+                      className={`relative flex min-w-0 items-center rounded-full ${
+                        isActive ? 'flex-1 text-white sm:flex-none' : 'shrink-0 text-white/50'
+                      }`}
                     >
-                      {(demo || lovedTracksAreOffered(playlistMenu.likedSongs) || likedSongsNeedsReconnect) && (
+                      {isActive && (
+                        <span className="absolute inset-0 -z-10 rounded-full bg-pink-500 shadow-md" />
+                      )}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={label}
+                        onClick={() => onDataModeChange(id)}
+                        disabled={isLoadingTimeRange}
+                        className={`relative flex min-w-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-xs font-medium transition-colors focus:outline-none disabled:opacity-50 ${
+                          isActive
+                            ? 'flex-1 rounded-l-full pl-2.5 pr-1.5 sm:flex-none sm:pl-3'
+                            : 'rounded-full px-2.5 hover:text-white/80 sm:px-3'
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className={isActive ? 'truncate' : 'hidden sm:inline'}>{label}</span>
+                      </button>
+                      {showRange && (
                         <>
-                          <PlaylistMenuItem
-                            playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Loved Tracks', trackCount: 0 }}
-                            selected={selectedPlaylist.id === LIKED_SONGS_ID}
-                            needsReconnect={likedSongsNeedsReconnect}
-                            hideCount={playlistMenu.likedSongs == null && !likedSongsNeedsReconnect}
-                            onSelect={onPlaylistSelect}
-                          />
-                          <DropdownMenu.Separator className="h-px bg-gray-700 my-1" />
+                          <span className="h-3 w-px shrink-0 bg-white/30" />
+                          {id === 'recent' ? (
+                            <PlayWindowToggle
+                              value={playLimit}
+                              onChange={onPlayLimitChange}
+                              disabled={isLoadingTimeRange}
+                              embedded
+                            />
+                          ) : (
+                            <TimeRangeToggle
+                              value={timeRange}
+                              onChange={onTimeRangeChange}
+                              disabled={isLoadingTimeRange}
+                              embedded
+                            />
+                          )}
                         </>
                       )}
-                      {playlistMenu.status === 'loading' && (
-                        <div className="px-3 py-2 text-xs text-white/40">Loading playlists…</div>
-                      )}
-                      {playlistMenu.status === 'error' && (
-                        <div className="px-3 py-2 text-xs text-white/40">Could not load playlists</div>
-                      )}
-                      {playlistMenu.playlists.map(playlist => (
-                        <PlaylistMenuItem
-                          key={playlist.id}
-                          playlist={playlist}
-                          selected={selectedPlaylist.id === playlist.id}
-                          onSelect={onPlaylistSelect}
-                        />
-                      ))}
-                      {playlistMenu.status === 'ready' && playlistMenu.playlists.length === 0 && !lovedTracksAreOffered(playlistMenu.likedSongs) && (
-                        <div className="px-3 py-2 text-xs text-white/40">No playlists yet</div>
-                      )}
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
+                    </div>
+                  );
+                })}
+                <div className={`relative flex min-w-0 items-center rounded-full ${
+                  playlistSelected ? 'flex-1 text-white sm:flex-none' : 'shrink-0 text-white/50'
+                }`}>
+                  {playlistSelected && (
+                    <span className="absolute inset-0 -z-10 rounded-full bg-pink-500 shadow-md" />
+                  )}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={playlistSelected}
+                    onClick={() => {
+                      if (!selectedPlaylist.id) {
+                        setPlaylistMenuOpen(true);
+                        void loadPlaylists();
+                        return;
+                      }
+                      onPlaylistSelect(selectedPlaylist);
+                    }}
+                    disabled={isLoadingTimeRange}
+                    data-analytics-label="Selected playlist"
+                    aria-label={selectedPlaylist.name}
+                    className={`flex min-w-0 items-center gap-1.5 py-1.5 text-xs font-medium transition-colors focus:outline-none disabled:opacity-50 hover:text-white ${
+                      playlistSelected ? 'flex-1 rounded-l-full pl-2.5 pr-1.5 sm:flex-none sm:pl-3' : 'rounded-l-full pl-2.5 pr-1 sm:pl-3 sm:pr-1.5'
+                    }`}
+                  >
+                    <PlaylistMark playlist={selectedPlaylist} className="h-3.5 w-3.5 shrink-0" />
+                    <span className={`truncate ${playlistSelected ? 'max-w-[7.5rem] sm:max-w-[9rem]' : 'hidden max-w-[9rem] sm:inline'}`}>
+                      {selectedPlaylist.name}
+                    </span>
+                  </button>
+                  <span className={`h-3 w-px shrink-0 ${playlistSelected ? 'bg-white/30' : 'bg-white/15'}`} />
+                  <DropdownMenu.Root
+                    open={playlistMenuOpen}
+                    onOpenChange={(open) => {
+                      setPlaylistMenuOpen(open);
+                      if (open) loadPlaylists();
+                    }}
+                  >
+                    <DropdownMenu.Trigger
+                      disabled={isLoadingTimeRange}
+                      aria-label="Choose a playlist"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-r-full focus:outline-none disabled:opacity-50 hover:text-white"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        align="end"
+                        sideOffset={8}
+                        data-analytics-redact="Playlist menu item"
+                        className="z-50 max-h-80 w-72 overflow-y-auto rounded-lg border border-gray-700 bg-gray-800 py-1 shadow-xl"
+                      >
+                        {(demo || lovedTracksAreOffered(playlistMenu.likedSongs) || likedSongsNeedsReconnect) && (
+                          <>
+                            <PlaylistMenuItem
+                              playlist={playlistMenu.likedSongs ?? { id: LIKED_SONGS_ID, name: 'Loved Tracks', trackCount: 0 }}
+                              selected={selectedPlaylist.id === LIKED_SONGS_ID}
+                              needsReconnect={likedSongsNeedsReconnect}
+                              hideCount={playlistMenu.likedSongs == null && !likedSongsNeedsReconnect}
+                              onSelect={onPlaylistSelect}
+                            />
+                            <DropdownMenu.Separator className="my-1 h-px bg-gray-700" />
+                          </>
+                        )}
+                        {playlistMenu.status === 'loading' && (
+                          <div className="px-3 py-2 text-xs text-white/40">Loading playlists…</div>
+                        )}
+                        {playlistMenu.status === 'error' && (
+                          <div className="px-3 py-2 text-xs text-white/40">Could not load playlists</div>
+                        )}
+                        {playlistMenu.playlists.map(playlist => (
+                          <PlaylistMenuItem
+                            key={playlist.id}
+                            playlist={playlist}
+                            selected={selectedPlaylist.id === playlist.id}
+                            onSelect={onPlaylistSelect}
+                          />
+                        ))}
+                        {playlistMenu.status === 'ready' && playlistMenu.playlists.length === 0 && !lovedTracksAreOffered(playlistMenu.likedSongs) && (
+                          <div className="px-3 py-2 text-xs text-white/40">No playlists yet</div>
+                        )}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+                </div>
               </div>
-            </div>
 
-            {likedSongsNeedsReconnect && (
-              <button
-                type="button"
-                onClick={() => { window.location.href = '/connect'; }}
-                className="text-xs text-amber-300/80 hover:text-amber-200 transition-colors"
-              >
-                Sign in again to read Loved Tracks
-              </button>
-            )}
+              {likedSongsNeedsReconnect && (
+                <button
+                  type="button"
+                  onClick={() => { window.location.href = '/connect'; }}
+                  className="text-xs text-amber-300/80 hover:text-amber-200 transition-colors"
+                >
+                  Sign in again to read Loved Tracks
+                </button>
+              )}
 
-            {isTopMode ? (
-              <TimeRangeToggle
-                value={timeRange}
-                onChange={onTimeRangeChange}
-                disabled={isLoadingTimeRange}
-                compact
-              />
-            ) : isPlaylistMode ? (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/[0.03] text-[11px] font-medium text-white/50">
-                {playlistCountLabel}
-              </span>
-            ) : (
-              <PlayWindowToggle
-                value={playLimit}
-                onChange={onPlayLimitChange}
-                disabled={isLoadingTimeRange}
-              />
-            )}
+              <div className="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto sm:justify-end">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/40">
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {formatDuration(stats.overview.totalDuration)} {totalListeningLabel}
+                    {dataMode === 'playlist' ? ` · ${playlistCountLabel}` : ''}
+                  </span>
+                </span>
 
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/40 shrink-0">
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                {formatDuration(stats.overview.totalDuration)} {totalListeningLabel}
-              </span>
-            </span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <button
+                    onClick={onRefresh}
+                    disabled={isRefreshing}
+                    aria-label="Refresh data"
+                    className="flex items-center gap-1.5 text-xs text-white/40 hover:text-white/70 transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', isRefreshing && 'animate-spin')} />
+                    {lastFetched ? formatRelativeTime(lastFetched) : ''}
+                  </button>
 
-            <div className="flex items-center gap-3 ml-auto">
-              <button
-                onClick={onRefresh}
-                disabled={isRefreshing}
-                aria-label="Refresh data"
-                className="flex items-center gap-1.5 text-xs text-white/40 hover:text-white/70 transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')} />
-                {lastFetched ? formatRelativeTime(lastFetched) : ''}
-              </button>
+                  <div className="hidden h-4 w-px bg-white/10 sm:block" />
 
-              <div className="h-4 w-px bg-white/10" />
-
-              <span className="text-xs text-white/40">
-                {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
-              </span>
+                  <span className="hidden text-xs text-white/40 sm:inline">
+                    {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

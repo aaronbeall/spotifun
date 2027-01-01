@@ -13,6 +13,8 @@ interface TimeRangeToggleProps {
   isLoading?: boolean;
   className?: string;
   compact?: boolean;
+  /** Right half of an active source split button. */
+  embedded?: boolean;
 }
 
 export default function TimeRangeToggle({
@@ -22,6 +24,7 @@ export default function TimeRangeToggle({
   isLoading,
   className = '',
   compact = false,
+  embedded = false,
 }: TimeRangeToggleProps) {
   const [open, setOpen] = useState(false);
   const label = timeRangeLabel(value);
@@ -29,7 +32,7 @@ export default function TimeRangeToggle({
 
   return (
     <div className={`flex items-center ${className}`}>
-      {isLoading && (
+      {isLoading && !embedded && (
         <span className="flex items-center text-xs text-gray-400 mr-3">
           <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-green-400 mr-1"></span>
           Updating...
@@ -41,14 +44,16 @@ export default function TimeRangeToggle({
             type="button"
             disabled={locked}
             aria-label={`Time range, ${label}`}
-            className={`inline-flex items-center gap-1 font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400 disabled:opacity-60 disabled:cursor-not-allowed ${
-              compact
-                ? 'rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] text-white/70 hover:text-white'
-                : 'rounded-lg bg-gray-700/60 px-3 py-1.5 text-xs text-white hover:bg-gray-600 sm:py-2 sm:text-sm'
+            className={`inline-flex items-center gap-1 font-medium transition-colors focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+              embedded
+                ? 'rounded-r-full py-1.5 pl-2 pr-2 text-xs text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/70'
+                : compact
+                ? 'rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] text-white/70 hover:text-white focus-visible:ring-2 focus-visible:ring-green-400'
+                : 'rounded-lg bg-gray-700/60 px-3 py-1.5 text-xs text-white hover:bg-gray-600 focus-visible:ring-2 focus-visible:ring-green-400 sm:py-2 sm:text-sm'
             }`}
           >
-            <span>{label}</span>
-            <ChevronDown className={`shrink-0 text-gray-400 transition-[rotate] duration-200 ${compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} ${open ? 'rotate-180' : ''}`} />
+            <span className={embedded ? 'max-w-[5.75rem] truncate sm:max-w-none' : undefined}>{label}</span>
+            <ChevronDown className={`shrink-0 transition-[rotate] duration-200 ${embedded ? 'h-3 w-3 text-white/80' : compact ? 'h-3 w-3 text-gray-400' : 'h-3.5 w-3.5 text-gray-400'} ${open ? 'rotate-180' : ''}`} />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
