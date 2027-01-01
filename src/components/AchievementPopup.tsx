@@ -11,13 +11,53 @@ import { BadgeMedal, badgeArt } from './features/BadgeMedal';
 
 const DISMISS_MS = 8000;
 
+export type ToastReveal =
+  | { section: 'collection'; kind: UnlockRecord['kind']; key: string }
+  | { section: 'badges'; id: string };
+
 interface AchievementPopupProps {
   news: JournalNews;
   onClose: () => void;
+  onReveal: (item: ToastReveal) => void;
 }
 
-function scrollToSection(id: string) {
+/** Smooth-scroll to a dashboard section and resolve once the page has stopped moving. */
+export function scrollToSection(id: string): Promise<void> {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return waitForScrollStop();
+}
+
+function waitForScrollStop(): Promise<void> {
+  return new Promise(resolve => {
+    let lastY = window.scrollY;
+    let stillFrames = 0;
+    const started = performance.now();
+    let settled = false;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('scrollend', finish);
+      resolve();
+    };
+
+    window.addEventListener('scrollend', finish);
+
+    const tick = () => {
+      if (settled) return;
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < 1) stillFrames += 1;
+      else stillFrames = 0;
+      lastY = y;
+      // A few quiet frames after the scroll starts, or a hard cap if the page never moves.
+      if ((stillFrames >= 6 && performance.now() - started > 80) || performance.now() - started > 2000) {
+        finish();
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 function UnlockArtwork({ unlock }: { unlock: UnlockRecord }) {
@@ -35,7 +75,7 @@ function UnlockArtwork({ unlock }: { unlock: UnlockRecord }) {
   );
 }
 
-export function AchievementPopup({ news, onClose }: AchievementPopupProps) {
+export function AchievementPopup({ news, onClose, onReveal }: AchievementPopupProps) {
   const reduce = useReducedMotion();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -86,9 +126,9 @@ export function AchievementPopup({ news, onClose }: AchievementPopupProps) {
   const section = news.unlocks.length > 0 ? 'collection' : 'badges';
   const accent = news.unlocks[0]?.color ?? badgeArt(badges[0]?.id ?? '')?.metal ?? '#c4b5fd';
 
-  const go = (id: string) => {
+  const go = (item: ToastReveal) => {
     onClose();
-    scrollToSection(id);
+    onReveal(item);
   };
 
   return (
@@ -130,7 +170,7 @@ export function AchievementPopup({ news, onClose }: AchievementPopupProps) {
             >
               <button
                 type="button"
-                onClick={() => go('collection')}
+                onClick={() => go({ section: 'collection', kind: unlock.kind, key: unlock.key })}
                 className="flex w-full items-center gap-3 rounded-xl px-1 py-1 text-left transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <UnlockArtwork unlock={unlock} />
@@ -152,7 +192,7 @@ export function AchievementPopup({ news, onClose }: AchievementPopupProps) {
             >
               <button
                 type="button"
-                onClick={() => go('badges')}
+                onClick={() => go({ section: 'badges', id: achievement.id })}
                 className="flex w-full items-center gap-3 rounded-xl px-1 py-1 text-left transition hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <BadgeMedal id={achievement.id} className="h-14 w-14" />

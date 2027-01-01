@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share2, X } from 'lucide-react';
 import { evaluateAchievements, type AchievementView } from '@/lib/records/achievements';
 import { getRecordStore } from '@/lib/records/indexedDbStore';
@@ -135,15 +135,18 @@ export function AchievementBoard({
   refreshKey = 0,
   onShareContent,
   onCounts,
+  openRequest = null,
 }: {
   userId: string;
   refreshKey?: number;
   onShareContent?: (content: ShareContent | null) => void;
   onCounts?: (found: number, total: number) => void;
+  openRequest?: { id: string; nonce: number } | null;
 }) {
   const [achievements, setAchievements] = useState<AchievementView[] | null>(null);
   const [open, setOpen] = useState<AchievementView | null>(null);
   const [share, setShare] = useState<ShareContent | null>(null);
+  const handledOpen = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -177,6 +180,15 @@ export function AchievementBoard({
       window.removeEventListener('focus', load);
     };
   }, [userId, refreshKey]);
+
+  useEffect(() => {
+    if (!openRequest || !achievements) return;
+    if (handledOpen.current === openRequest.nonce) return;
+    const achievement = achievements.find(item => item.id === openRequest.id);
+    if (!achievement?.earned) return;
+    handledOpen.current = openRequest.nonce;
+    setOpen(achievement);
+  }, [openRequest, achievements]);
 
   useEffect(() => {
     if (!onShareContent) return;

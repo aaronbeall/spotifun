@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Share2, X } from 'lucide-react';
 import { getRecordStore } from '@/lib/records/indexedDbStore';
@@ -74,10 +74,19 @@ export function UnlockMeter({ found, total, accent, label }: { found: number; to
   );
 }
 
-export function UnlockBoard({ userId, refreshKey = 0 }: { userId: string; refreshKey?: number }) {
+export function UnlockBoard({
+  userId,
+  refreshKey = 0,
+  openRequest = null,
+}: {
+  userId: string;
+  refreshKey?: number;
+  openRequest?: { kind: UnlockRecord['kind']; key: string; nonce: number } | null;
+}) {
   const [unlocks, setUnlocks] = useState<UnlockRecord[] | null>(null);
   const [open, setOpen] = useState<OpenDetail | null>(null);
   const [share, setShare] = useState<ShareContent | null>(null);
+  const handledOpen = useRef(0);
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +120,24 @@ export function UnlockBoard({ userId, refreshKey = 0 }: { userId: string; refres
       window.removeEventListener('focus', load);
     };
   }, [userId, refreshKey]);
+
+  useEffect(() => {
+    if (!openRequest || !unlocks) return;
+    if (handledOpen.current === openRequest.nonce) return;
+    const unlock = unlocks.find(item => item.kind === openRequest.kind && item.key === openRequest.key);
+    if (!unlock) return;
+    if (openRequest.kind === 'persona') {
+      const persona = MUSIC_PERSONAS.find(item => item.id === openRequest.key);
+      if (!persona) return;
+      handledOpen.current = openRequest.nonce;
+      setOpen({ kind: 'persona', persona, at: unlock.at });
+      return;
+    }
+    const vibe = MUSIC_VIBES.find(item => item.id === openRequest.key);
+    if (!vibe) return;
+    handledOpen.current = openRequest.nonce;
+    setOpen({ kind: 'vibe', vibe, at: unlock.at });
+  }, [openRequest, unlocks]);
 
   if (!unlocks) {
     return <p className="text-sm text-gray-500">Reading unlocks for this account…</p>;
