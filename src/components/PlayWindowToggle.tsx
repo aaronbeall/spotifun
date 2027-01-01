@@ -9,9 +9,11 @@ interface PlayWindowToggleProps {
   value: PlayWindow;
   onChange: (window: PlayWindow) => void;
   disabled?: boolean;
+  /** Right half of an active source split button. */
+  embedded?: boolean;
 }
 
-export default function PlayWindowToggle({ value, onChange, disabled }: PlayWindowToggleProps) {
+export default function PlayWindowToggle({ value, onChange, disabled, embedded = false }: PlayWindowToggleProps) {
   const [open, setOpen] = useState(false);
   const label = playWindowLabel(value);
 
@@ -22,10 +24,12 @@ export default function PlayWindowToggle({ value, onChange, disabled }: PlayWind
           type="button"
           disabled={disabled}
           aria-label={`Recent plays, ${label}`}
-          className="inline-flex items-center gap-1 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-white/70 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400 disabled:cursor-not-allowed disabled:opacity-60"
+          className={embedded
+            ? 'inline-flex items-center gap-0.5 rounded-r-full py-1.5 pl-2 pr-2 text-xs font-medium text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-60'
+            : 'inline-flex items-center gap-1 rounded-full bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-white/70 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400 disabled:cursor-not-allowed disabled:opacity-60'}
         >
           <span>{label}</span>
-          <ChevronDown className={`h-3 w-3 shrink-0 text-gray-400 transition-[rotate] duration-200 ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`h-3 w-3 shrink-0 transition-[rotate] duration-200 ${embedded ? 'text-white/80' : 'text-gray-400'} ${open ? 'rotate-180' : ''}`} />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
