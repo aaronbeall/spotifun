@@ -18,7 +18,7 @@ import { NowPlayingWidget } from '@/components/NowPlayingWidget';
 import { GenreDebugPanel } from '@/components/GenreDebugPanel';
 import { usePersistedToggle } from '@/hooks/usePersistedToggle';
 import { AnimatePresence } from 'framer-motion';
-import { AchievementPopup } from '@/components/AchievementPopup';
+import { AchievementPopup, scrollToSection, type ToastReveal } from '@/components/AchievementPopup';
 import { RankMark } from '@/components/RankMark';
 import { SectionShareButton } from '@/components/SectionShareButton';
 import { SettingsDialog } from '@/components/SettingsDialog';
@@ -106,6 +106,9 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const [debugPanelEnabled, setDebugPanelEnabled] = usePersistedToggle('spotifun.debugPanel', false);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [news, setNews] = useState<JournalNews | null>(null);
+  const revealNonce = useRef(0);
+  const [collectionReveal, setCollectionReveal] = useState<{ kind: 'persona' | 'vibe'; key: string; nonce: number } | null>(null);
+  const [badgeReveal, setBadgeReveal] = useState<{ id: string; nonce: number } | null>(null);
   const [listShare, setListShare] = useState<ShareContent | null>(null);
   const [badgeShare, setBadgeShare] = useState<ShareContent | null>(null);
   const [badgeCounts, setBadgeCounts] = useState<{ found: number; total: number } | null>(null);
@@ -525,7 +528,21 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
   const handleJournalCleared = () => {
     resetObservation();
     setNews(null);
+    setCollectionReveal(null);
+    setBadgeReveal(null);
     setJournalTick(tick => tick + 1);
+  };
+
+  const revealToastItem = (item: ToastReveal) => {
+    void (async () => {
+      await scrollToSection(item.section);
+      revealNonce.current += 1;
+      if (item.section === 'collection') {
+        setCollectionReveal({ kind: item.kind, key: item.key, nonce: revealNonce.current });
+        return;
+      }
+      setBadgeReveal({ id: item.id, nonce: revealNonce.current });
+    })();
   };
 
   const handleArtworkCacheCleared = async () => {
@@ -1094,7 +1111,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
               <p className="mt-1 mb-6 text-sm text-gray-400">
                 Vibes and personas this account has landed on. Personas you have not found stay hidden.
               </p>
-              <UnlockBoard userId={user.id} refreshKey={journalTick} />
+              <UnlockBoard userId={user.id} refreshKey={journalTick} openRequest={collectionReveal} />
             </div>
             <div id="badges" className="scroll-mt-20 sm:scroll-mt-24 rounded-2xl border border-gray-700 bg-gray-800 p-4 shadow-lg sm:p-8">
               <div className="mb-6 flex items-start justify-between gap-3">
@@ -1116,7 +1133,7 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
                   )}
                 </div>
               </div>
-              <AchievementBoard userId={user.id} refreshKey={journalTick} onShareContent={setBadgeShare} onCounts={onBadgeCounts} />
+              <AchievementBoard userId={user.id} refreshKey={journalTick} onShareContent={setBadgeShare} onCounts={onBadgeCounts} openRequest={badgeReveal} />
             </div>
           </div>
         )}
@@ -1129,7 +1146,14 @@ export default function DashboardContent({ demo = false }: DashboardContentProps
       </div>
 
       <AnimatePresence>
-        {news && <AchievementPopup key="unlock-toast" news={news} onClose={() => setNews(null)} />}
+        {news && (
+          <AchievementPopup
+            key="unlock-toast"
+            news={news}
+            onClose={() => setNews(null)}
+            onReveal={revealToastItem}
+          />
+        )}
       </AnimatePresence>
       <ShareModal content={listShare} onClose={() => setListShare(null)} />
       <TipNudge enabled={!demo} />
